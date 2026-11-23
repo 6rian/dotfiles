@@ -217,6 +217,7 @@ return {
       tailwindcss = {},
       cssls = {},
       jsonls = {},
+      marksman = {},
       -- One Python server only: pylsp + pyright together produced duplicate
       -- diagnostics/completions. pylsp is also excluded from automatic_enable
       -- below, since mason-lspconfig enables every *installed* server.

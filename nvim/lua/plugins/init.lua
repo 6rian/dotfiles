@@ -48,5 +48,4 @@ return {
   { import = 'plugins.ui.treesitter-context' },
 
   -- { import = 'plugins.utils.fine-cmdline' },
-  -- { import = 'plugins.utils.obsidian' },
 }
