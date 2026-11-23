@@ -8,6 +8,11 @@
   "autoContinueAtUsageLimit": false,
   "remoteControlAtStartup": true,
   "preferredNotifChannel": "ghostty",
+  "permissions": {
+    "allow": [
+      "mcp__fandom-knowledgebase"
+    ]
+  },
   "statusLine": {
     "type": "command",
     "command": "bash ~/.claude/statusline-command.sh"
