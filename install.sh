@@ -90,6 +90,7 @@ MANIFEST=(
   "copy-guarded:claude/settings.json:.claude/settings.json"
   "copy:claude/statusline-command.sh:.claude/statusline-command.sh"
   "copy:claude/themes:.claude/themes"
+  "copy:claude/skills/host-sync:.claude/skills/host-sync"
   "link:ghostty:.config/ghostty"
   "link:kitty:.config/kitty"
   "link:tuicr:.config/tuicr"
