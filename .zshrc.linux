@@ -8,11 +8,18 @@
 command -v batcat >/dev/null 2>&1 && alias bat='batcat'
 command -v fdfind >/dev/null 2>&1 && alias fd='fdfind'
 
-# zsh-autosuggestions (apt package, not Homebrew — same plugin, different
-# install path than .zshrc.mac's Homebrew-based one)
-if [ -f /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh ]; then
-  source /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh
-fi
+# zsh-autosuggestions. Ubuntu: the apt package. NixOS: home-manager puts
+# it under ~/.local/share/zsh/plugins, next to fzf-tab (cyberdelia.lab:
+# infra/nix-desktop/home/brian.nix). The Mac's Homebrew path is in
+# .zshrc.mac. First match wins.
+for _zas in /usr/share/zsh-autosuggestions/zsh-autosuggestions.zsh \
+            "$HOME/.local/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh"; do
+  if [ -f "$_zas" ]; then
+    source "$_zas"
+    break
+  fi
+done
+unset _zas
 
 # Colorize with grc — Linux-only tools, not present on macOS
 alias systemctl='grc systemctl'

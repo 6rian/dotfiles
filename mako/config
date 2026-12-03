@@ -1,0 +1,18 @@
+# mako (notifications) for the NixOS desktop: xeno-cyberpunk-v2.
+font=BitstromWera Nerd Font Mono 11
+background-color=#0b0d10e6
+text-color=#eef1f0
+border-color=#7E4AE6
+border-size=2
+border-radius=0
+padding=10
+margin=10
+width=360
+default-timeout=8000
+
+[urgency=low]
+border-color=#2a2f36
+
+[urgency=critical]
+border-color=#F11FCB
+default-timeout=0
