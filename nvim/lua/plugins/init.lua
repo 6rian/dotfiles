@@ -8,9 +8,7 @@ keymap.set('n', '<leader>cr', '<cmd>ColorizerReloadAllBuffers<CR>', { desc = 'Co
 keymap.set('n', '<leader>ct', '<cmd>ColorizerToggle<CR>', { desc = 'Colorizer: Toggle', noremap = true })
 
 return {
-  -- { import = 'plugins.ai.avante' },
   { import = 'plugins.ai.copilot' },
-  -- { import = 'plugins.ai.opencode' },
 
   { import = 'plugins.coding.autotag' },
   { import = 'plugins.coding.highlights' },
@@ -20,14 +18,12 @@ return {
   { import = 'plugins.coding.typescript' },
 
   { import = 'plugins.editor.blink' },
-  -- { import = 'plugins.editor.bufferline' },
   { import = 'plugins.editor.diffview' },
   { import = 'plugins.editor.gitsigns' },
   { import = 'plugins.editor.guess-indent' },
   { import = 'plugins.editor.lualine' },
   { import = 'plugins.editor.marks' },
   { import = 'plugins.editor.mini' },
-  -- { import = 'plugins.editor.neo-tree' },
   { import = 'plugins.editor.snacks' },
   { import = 'plugins.editor.tmux' },
 
@@ -38,14 +34,9 @@ return {
   -- { import = 'plugins.ui.colorschemes.citruszest' },
   -- { import = 'plugins.ui.colorschemes.cyberdream' },
   -- { import = 'plugins.ui.colorschemes.flouromachine' },
-  -- { import = 'plugins.ui.colorschemes.material' },
-  -- { import = 'plugins.ui.colorschemes.onenord' },
-  -- { import = 'plugins.ui.colorschemes.rosepine' },
   -- { import = 'plugins.ui.colorschemes.tokyonight' },
   { import = 'plugins.ui.colorschemes.xeno' },
   { import = 'plugins.ui.markdown' },
   { import = 'plugins.ui.tabby' },
   { import = 'plugins.ui.treesitter-context' },
-
-  -- { import = 'plugins.utils.fine-cmdline' },
 }
