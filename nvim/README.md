@@ -38,6 +38,24 @@ and installs plugins on first start; Mason installs the LSP servers and tools.
 | `lazygit` | `<leader>gg` |
 | `gh` | The GitHub issue/PR pickers |
 
+### Plugin updates
+
+`lazy-lock.json` is committed, so every machine runs the same plugin
+versions:
+
+1. **Update on one machine only** (devbox): `:Lazy update`, check things
+   still work, then commit `nvim/lazy-lock.json`.
+2. **Everywhere else:** `git pull`, then `./install.sh`. Its last step runs
+   `Lazy! restore`, which moves every plugin to the commit the lockfile pins
+   (or run `:Lazy restore` inside nvim).
+
+Don't run `:Lazy update` or `:Lazy sync` on the other machines. If one does,
+`git status` shows `nvim/lazy-lock.json` as modified. Undo it with
+`git checkout nvim/lazy-lock.json`, then `./install.sh`. A drifted lockfile
+also makes `git pull` refuse whenever the lockfile has changed upstream.
+Adding or removing a plugin also rewrites the lockfile: commit it together
+with the spec change.
+
 ## Settings
 
 Only the non-default, noteworthy ones (`lua/options.lua`):

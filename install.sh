@@ -363,4 +363,40 @@ else
   changed=$((changed + 1))
 fi
 
+# Put every lazy.nvim plugin on the commit nvim/lazy-lock.json pins, so all
+# machines run the same plugin versions. Plugins are updated on one machine
+# (`:Lazy update`) and the lockfile committed; everywhere else, pulling and
+# re-running this script catches up (nvim/README.md, "Plugin updates").
+# Skipped without a lockfile: `Lazy restore` would then move every plugin to
+# its latest commit.
+plugin_revs() {
+  local d
+  for d in "$1"/*/; do
+    [ -e "$d.git" ] && printf '%s %s\n' "$(basename "$d")" "$(git -C "$d" rev-parse HEAD 2>/dev/null)"
+  done
+  return 0
+}
+
+if ! command -v nvim >/dev/null 2>&1; then
+  log "[skip] nvim plugins (nvim not installed)"
+elif [ ! -f "$REPO_DIR/nvim/lazy-lock.json" ]; then
+  log "[skip] nvim plugins (no nvim/lazy-lock.json)"
+else
+  lazy_dir="${XDG_DATA_HOME:-$TARGET_HOME/.local/share}/nvim/lazy"
+  restore_log="${XDG_STATE_HOME:-$TARGET_HOME/.local/state}/dotfiles-lazy-restore.log"
+  mkdir -p "$(dirname "$restore_log")"
+  before="$(plugin_revs "$lazy_dir")"
+  if ! nvim --headless "+Lazy! restore" +qa >"$restore_log" 2>&1; then
+    log "[error] nvim plugins: Lazy restore failed, see $restore_log"
+    exit 1
+  fi
+  if [ "$before" = "$(plugin_revs "$lazy_dir")" ]; then
+    log "[ok] nvim plugins (match nvim/lazy-lock.json)"
+    unchanged=$((unchanged + 1))
+  else
+    log "[changed] nvim plugins (restored to nvim/lazy-lock.json)"
+    changed=$((changed + 1))
+  fi
+fi
+
 log "changed=${changed} unchanged=${unchanged}"
