@@ -1,8 +1,6 @@
-# mako (notifications) for the NixOS desktop: xeno-cyberpunk-v2.
+# mako (notifications) for the NixOS desktop: tokyonight-cyberpunk. Colors
+# live between the tokyonight markers, rewritten by theme/generate.sh.
 font=BitstromWera Nerd Font Mono 11
-background-color=#0b0d10e6
-text-color=#eef1f0
-border-color=#7E4AE6
 border-size=2
 border-radius=0
 padding=10
@@ -10,9 +8,19 @@ margin=10
 width=360
 default-timeout=8000
 
+# >>> tokyonight colors (theme/generate.sh) >>>
+background-color=#07080be6
+text-color=#f4f6fb
+border-color=#8b7cff
+progress-color=over #292e42
+
 [urgency=low]
-border-color=#2a2f36
+border-color=#232838
 
 [urgency=critical]
-border-color=#F11FCB
+border-color=#ff007c
+
+# <<< tokyonight colors <<<
+
+[urgency=critical]
 default-timeout=0

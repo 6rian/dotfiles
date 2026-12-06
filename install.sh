@@ -103,6 +103,7 @@ MANIFEST=(
   "link:waybar:.config/waybar"
   "link:mako:.config/mako"
   "link:fuzzel:.config/fuzzel"
+  "link:theme/switch.sh:.local/bin/theme-switch"
   "dir::working"
   "link:working/README.md:working/README.md"
   "dir::working/tmp"
@@ -348,5 +349,18 @@ for entry in "${MANIFEST[@]}"; do
       ;;
   esac
 done
+
+# First run only: point fzf/lazygit/btop/Claude Code at the dark tokyonight
+# variant until tmux sees the terminal's actual light/dark mode
+# (theme/switch.sh). Later runs leave the current variant alone.
+theme_state="${XDG_STATE_HOME:-$TARGET_HOME/.local/state}/tokyonight/variant"
+if [ -f "$theme_state" ]; then
+  log "[ok] theme variant ($(cat "$theme_state"))"
+  unchanged=$((unchanged + 1))
+else
+  "$REPO_DIR/theme/switch.sh" --init
+  log "[changed] theme variant (dark)"
+  changed=$((changed + 1))
+fi
 
 log "changed=${changed} unchanged=${unchanged}"

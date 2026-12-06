@@ -1,0 +1,25 @@
+# Add the following object to your Windows Terminal configuration
+# https://learn.microsoft.com/en-us/windows/terminal/customize-settings/color-schemes#creating-your-own-color-scheme
+{
+    "background": "#07080b",
+    "black": "#15161e",
+    "blue": "#22d3ee",
+    "brightBlack": "#414868",
+    "brightBlue": "#22d3ee",
+    "brightCyan": "#22d3ee",
+    "brightGreen": "#7cff9b",
+    "brightPurple": "#8b7cff",
+    "brightRed": "#f7768e",
+    "brightWhite": "#f4f6fb",
+    "brightYellow": "#fbbf24",
+    "cursorColor": "#f4f6fb",
+    "cyan": "#22d3ee",
+    "foreground": "#f4f6fb",
+    "green": "#7cff9b",
+    "name": "Tokyo Night Cyberpunk",
+    "purple": "#8b7cff",
+    "red": "#f7768e",
+    "selectionBackground": "#283457",
+    "white": "#a9b1d6",
+    "yellow": "#fbbf24"
+}

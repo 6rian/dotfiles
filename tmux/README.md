@@ -81,8 +81,8 @@ adding or removing a plugin, use `prefix I` to install or `prefix U` to update.
 - **Prefix:** `C-Space` (press `C-Space C-Space` to send it through to the app).
 - Windows and panes are numbered **from 1**, and windows renumber when one closes.
 - **The status bar is at the top.**
-- **Popups and menus use the terminal's own colours**, with a rounded purple
-  border (`#a15bff` dark, `#9600fa` light). tmux 3.8 otherwise draws them gray, and it misdetects
+- **Popups and menus use the terminal's own colors**, with a rounded border in
+  the theme's highlight color (`#27a1b9` dark, `#4094a3` light). tmux 3.8 otherwise draws them gray, and it misdetects
   Ghostty's dark background as light.
 - **Windows are auto-named after their directory** (`automatic-rename-format
   "#{b:pane_current_path}"`). Rename one with `prefix ,` to pin its name.
@@ -227,19 +227,24 @@ Managed by [TPM](https://github.com/tmux-plugins/tpm) unless noted:
 
 ## Status bar
 
-tmux2k with the `cyberpunk` theme and every color overridden, in two palettes:
+tmux2k with the `cyberpunk` theme and every color overridden, in two palettes
+that match Neovim and the rest of the tool stack. Both files are **generated**
+by `theme/generate.sh` from `theme/templates/tmux2k.conf`; edit the template or
+the palette (`nvim/lua/tokyonight-cyberpunk.lua`), not the files (see
+`theme/README.md`).
 
 | Palette | File | Matches |
 |---|---|---|
-| Dark | `theme-dark.conf` | `xeno-cyberpunk-v2` (Neovim, kitty, Ghostty dark): background `#0b0d10`, accent `#e8e34a`, indigo `#7E4AE6`, green `#7EA929`, magenta `#F11FCB`. Dark text on bright segments |
-| Light | `theme-light.conf` | Ghostty's `xeno-cyberpunk-v3-light`: background `#e9dff5`, purple `#9600fa`, blue `#0059c4`, pink `#a3005f`, green `#006b1c`. Light text on deep segments |
+| Dark | `theme-dark.conf` | `tokyonight-cyberpunk`: tokyonight-night with Brian's custom colors (background `#07080b`, cyan `#22d3ee`, purple `#8b7cff`, green `#7cff9b`, yellow `#fbbf24`). Dark text on bright segments |
+| Light | `theme-light.conf` | Stock `tokyonight-day`. White text on saturated segments |
 
 - **Left:** session · git
 - **Right:** cpu · ram · time
 
 **Light/dark switching.** Ghostty follows macOS and reports each switch to
 tmux, which runs its `client-light-theme` / `client-dark-theme` hooks. They
-call `apply-theme.sh`, which sources the matching palette and re-runs
+call `apply-theme.sh`, which runs `theme-switch` (re-themes fzf, lazygit,
+btop and Claude Code), then sources the matching palette and re-runs
 tmux2k. The palette also sets the popup, menu and floax borders. Startup and
 `prefix r` pick the palette from `#{client_theme}`. A server's very first
 start has no client yet, so it starts dark and switches as soon as Ghostty
