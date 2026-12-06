@@ -181,6 +181,30 @@ autoload -Uz compinit && compinit
 [ -f "$HOME/.local/share/zsh/plugins/fzf-tab/fzf-tab.plugin.zsh" ] && source "$HOME/.local/share/zsh/plugins/fzf-tab/fzf-tab.plugin.zsh"
 command -v fzf >/dev/null 2>&1 && source <(fzf --zsh)
 
+# tokyonight for fzf and lazygit. theme-switch (theme/switch.sh) points these
+# state files at the dark or light variant; both tools re-read them on every
+# run, so a light/dark switch reaches them without a new shell. Exported only
+# when present: fzf and lazygit both fail outright on a missing file.
+_tn_state="${XDG_STATE_HOME:-$HOME/.local/state}/tokyonight"
+[ -e "$_tn_state/fzf.opts" ] && export FZF_DEFAULT_OPTS_FILE="$_tn_state/fzf.opts"
+if [ -e "$_tn_state/lazygit.yml" ]; then
+  # LG_CONFIG_FILE replaces lazygit's default config path, so list that too.
+  if [ -n "$XDG_CONFIG_HOME" ]; then
+    _lg_conf="$XDG_CONFIG_HOME/lazygit/config.yml"
+  elif [[ "$OSTYPE" == darwin* ]]; then
+    _lg_conf="$HOME/Library/Application Support/lazygit/config.yml"
+  else
+    _lg_conf="$HOME/.config/lazygit/config.yml"
+  fi
+  if [ -f "$_lg_conf" ]; then
+    export LG_CONFIG_FILE="$_lg_conf,$_tn_state/lazygit.yml"
+  else
+    export LG_CONFIG_FILE="$_tn_state/lazygit.yml"
+  fi
+  unset _lg_conf
+fi
+unset _tn_state
+
 # OS-specific config (see .zshrc.mac / .zshrc.linux)
 case "$OSTYPE" in
   darwin*)

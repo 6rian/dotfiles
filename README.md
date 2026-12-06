@@ -69,6 +69,13 @@ artifact, so no further additions are expected.
 
 > [!IMPORTANT] Your terminal must have a [Nerd Font](https://www.nerdfonts.com/) installed.
 
+## Theme
+
+Every tool uses tokyonight: a custom night variant for dark mode and stock
+day for light, following the system's light/dark setting. The colors live in
+`nvim/lua/tokyonight-cyberpunk.lua`, and `theme/generate.sh` writes every
+other tool's theme from them. See [`theme/README.md`](theme/README.md).
+
 
 ## Mac Setup
 

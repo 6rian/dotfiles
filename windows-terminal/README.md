@@ -1,11 +1,16 @@
-# Windows Terminal — Xeno Cyberpunk V2
+# Windows Terminal — Tokyo Night
 
-Color scheme for Windows Terminal (the terminal app WSL actually renders
-through — WSL itself has no color config of its own), matching the same
-`xeno-cyberpunk-v2` palette as `ghostty/themes/xeno-cyberpunk-v2` and
-`kitty/xeno-cyberpunk-v2.conf`: background `#0b0d10`, neon-yellow accent
-`#e8e34a`, teal `#089ED9`, green `#7EA929`, indigo `#7E4AE6`, magenta
-`#F11FCB`.
+Color schemes for Windows Terminal (the terminal app WSL actually renders
+through — WSL itself has no color config of its own), matching Neovim and
+the rest of the tool stack:
+
+- `tokyonight-cyberpunk.json`: tokyonight-night with Brian's custom colors
+  (background `#07080b`, cyan `#22d3ee`, purple `#8b7cff`, green `#7cff9b`,
+  yellow `#fbbf24`).
+- `tokyonight-day.json`: stock tokyonight-day.
+
+Both are **generated** by `theme/generate.sh` (tokyonight.nvim's own
+Windows Terminal template); see `theme/README.md`. Don't edit them by hand.
 
 Not symlinked/automated by Ansible or `install.sh` — Windows/WSL isn't a
 managed host in this project (see the homelab repo's
@@ -14,12 +19,10 @@ out of scope"). Install by hand:
 
 1. Open Windows Terminal → Settings → open JSON config (bottom-left icon,
    or `Ctrl+Shift+,`).
-2. Copy the contents of `xeno-cyberpunk-v2.json` into the `"schemes"`
-   array.
+2. Copy the JSON object from `tokyonight-cyberpunk.json` (everything after
+   the leading `#` comment lines) into the `"schemes"` array. Add
+   `tokyonight-day.json` too if you want a light scheme.
 3. On the WSL profile (Settings → your WSL distro → Additional settings →
-   Appearance), set **Color scheme** to `Xeno Cyberpunk V2`.
-
-Regenerate this file by hand if the xeno-cyberpunk-v2 palette ever
-changes — there's no build step, it's just Windows Terminal's own color
-scheme JSON schema (`name` + 16 ANSI colors + `background`/`foreground`/
-`cursorColor`/`selectionBackground`).
+   Appearance), set **Color scheme** to `Tokyo Night Cyberpunk`. Windows
+   Terminal can also follow the Windows light/dark setting: set the
+   profile's `colorScheme` to `{"dark": "Tokyo Night Cyberpunk", "light": "Tokyo Night Day"}`.
