@@ -5,14 +5,14 @@
             "complex_modifications": {
                 "rules": [
                     {
-                        "description": "Left Command + Space launches Raycast",
+                        "description": "Left Command + Space launches Raycast (falls back to Spotlight if Raycast is not installed)",
                         "manipulators": [
                             {
                                 "from": {
                                     "key_code": "spacebar",
                                     "modifiers": { "mandatory": ["left_command"] }
                                 },
-                                "to": [{ "shell_command": "open -a Raycast" }],
+                                "to": [{ "shell_command": "open -a Raycast 2>/dev/null || osascript -e 'tell application \"System Events\" to keystroke space using command down'" }],
                                 "type": "basic"
                             }
                         ]
@@ -228,7 +228,7 @@
                         ]
                     },
                     {
-                        "description": "Left Command + Left Shift + X triggers Xnip screenshot capture",
+                        "description": "Left Command + Left Shift + X triggers Shottr Capture Area",
                         "manipulators": [
                             {
                                 "from": {
@@ -237,7 +237,7 @@
                                 },
                                 "to": [
                                     {
-                                        "shell_command": "osascript -e 'tell application \"System Events\" to tell process \"Xnip\" to click menu item \"Start Capture\" of menu 1 of menu bar item 1 of menu bar 2'"
+                                        "shell_command": "open -g 'shottr://grab/area'"
                                     }
                                 ],
                                 "type": "basic"

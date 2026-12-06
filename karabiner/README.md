@@ -4,13 +4,23 @@
 `install.sh` (and by Ansible on managed hosts). Karabiner-Elements picks up
 changes to that file automatically — no reload step needed, though a rule
 that shells out (`shell_command`) may need its target process to hold
-Accessibility permission separately (see the Xnip entry below).
+Accessibility permission separately (see the ⌘ + Space entry below).
 
 ## Keymaps
 
-### ⌘ + Space → Raycast
+### ⌘ + Space → Raycast (fallback: Spotlight)
 
-Launches Raycast (`open -a Raycast`) instead of Spotlight.
+Launches Raycast (`open -a Raycast`) instead of Spotlight. If Raycast isn't
+installed, `open -a` fails and the rule falls back to sending a synthetic
+`⌘+Space` via `osascript`/System Events, which opens Spotlight. The synthetic
+keystroke is posted above Karabiner's input layer, so it isn't re-captured by
+this rule (no loop) — but it does mean Spotlight must keep its default
+`⌘+Space` binding in System Settings → Keyboard → Keyboard Shortcuts.
+
+The fallback requires Accessibility permission for whatever process actually
+runs the `osascript` call (check System Settings → Privacy & Security →
+Accessibility if it stops firing after a macOS update or a Karabiner
+reinstall — look for an `osascript`/`karabiner_grabber` entry).
 
 ### ⌘ + Ctrl + H/J/K/L → arrow keys, Fn combos → text navigation
 
@@ -25,18 +35,17 @@ One rule bundling several related bindings:
 
 ### ⌘ + ⇧ + X → take a screenshot
 
-**Intent is "take a screenshot," not "open Xnip."** Xnip is the current
-tool behind it, triggered via `osascript` clicking its menu bar item's
-"Start Capture" entry (Xnip has no documented URL scheme or CLI, and its
-own built-in hotkey is deliberately left disabled — this keymap is the
-single source of truth for the binding). If Xnip is ever replaced, update
-this rule's `shell_command` to whatever the new tool's equivalent trigger
-is; the key combo and its meaning should stay the same.
+**Intent is "take a screenshot," not "open Shottr."** Shottr is the current
+tool behind it, triggered via its URL scheme (`open -g 'shottr://grab/area'`,
+i.e. Shottr's "Capture Area"; `-g` keeps the launch in the background). Shottr's
+own built-in hotkey should be left disabled — this keymap is the single source
+of truth for the binding. If Shottr is ever replaced, update this rule's
+`shell_command` to whatever the new tool's equivalent trigger is; the key combo
+and its meaning should stay the same.
 
-Requires Accessibility permission for whatever process actually runs the
-`osascript` call (check System Settings → Privacy & Security →
-Accessibility if the shortcut stops firing after a macOS update or a
-Karabiner reinstall — look for an `osascript`/`karabiner_grabber` entry).
+**Requires Shottr → Settings → "Enable URL Scheme (Deep Links)"** (off by
+default). Without it, Shottr silently ignores `shottr://` URLs — `open`
+still exits 0, so the keymap appears to do nothing.
 
 ### Double-tap left ⌘ → message MindChuk
 
