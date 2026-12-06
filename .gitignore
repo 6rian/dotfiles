@@ -5,3 +5,10 @@
 # produced spurious diffs from Lua's non-deterministic table iteration
 # order on each write.
 nvim/colors/xeno-*.lua
+
+# lazy.nvim rewrites its lockfile on every install/update, separately on each
+# machine. Tracked, it blocked `git pull` on every host whose plugins had
+# drifted whenever another host committed a lockfile change (skip-worktree
+# only hides the local edits; it doesn't stop the pull from refusing). Each
+# machine now keeps its own lockfile.
+nvim/lazy-lock.json

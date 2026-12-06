@@ -40,8 +40,8 @@ get the custom cyan/purple/green/yellow.
 
 1. Edit `nvim/lua/tokyonight-cyberpunk.lua` (or a template in `theme/templates/`).
 2. Run `theme/generate.sh`. It uses the tokyonight.nvim that lazy installed
-   (`~/.local/share/nvim/lazy/tokyonight.nvim`, pinned by `nvim/lazy-lock.json`);
-   override with `TOKYONIGHT_DIR=...`.
+   on that machine (`~/.local/share/nvim/lazy/tokyonight.nvim`); override
+   with `TOKYONIGHT_DIR=...`.
 3. Commit the source change and every file it rewrote. Re-running with no
    changes rewrites nothing.
 
