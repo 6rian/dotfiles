@@ -369,6 +369,13 @@ fi
 # re-running this script catches up (nvim/README.md, "Plugin updates").
 # Skipped without a lockfile: `Lazy restore` would then move every plugin to
 # its latest commit.
+#
+# Trap: when nvim starts and lazy installs a missing plugin (a new machine,
+# or a pull that added one), lazy rewrites the whole lockfile with the
+# commits currently installed *before* `Lazy! restore` runs, so the restore
+# then has nothing to do. So the lockfile is saved first; if lazy rewrote it,
+# it's put back and the restore runs again (the plugin is installed by then).
+# The result is checked against the lockfile itself.
 plugin_revs() {
   local d
   for d in "$1"/*/; do
@@ -377,20 +384,49 @@ plugin_revs() {
   return 0
 }
 
+# Locked plugins whose installed commit isn't the one nvim/lazy-lock.json pins.
+lock_mismatches() {
+  local name sha have
+  while read -r name sha; do
+    have="$(git -C "$1/$name" rev-parse HEAD 2>/dev/null || echo missing)"
+    [ "$have" = "$sha" ] || printf '%s ' "$name"
+  done < <(sed -nE 's/^  "([^"]+)": \{.*"commit": "([0-9a-f]+)".*/\1 \2/p' "$2")
+  return 0
+}
+
+lazy_restore() {
+  nvim --headless "+Lazy! restore" +qa >"$restore_log" 2>&1 || {
+    log "[error] nvim plugins: Lazy restore failed, see $restore_log"
+    exit 1
+  }
+}
+
+lockfile="$REPO_DIR/nvim/lazy-lock.json"
 if ! command -v nvim >/dev/null 2>&1; then
   log "[skip] nvim plugins (nvim not installed)"
-elif [ ! -f "$REPO_DIR/nvim/lazy-lock.json" ]; then
+elif [ ! -f "$lockfile" ]; then
   log "[skip] nvim plugins (no nvim/lazy-lock.json)"
 else
   lazy_dir="${XDG_DATA_HOME:-$TARGET_HOME/.local/share}/nvim/lazy"
   restore_log="${XDG_STATE_HOME:-$TARGET_HOME/.local/state}/dotfiles-lazy-restore.log"
   mkdir -p "$(dirname "$restore_log")"
+  saved_lock="$(mktemp)"
+  cp "$lockfile" "$saved_lock"
   before="$(plugin_revs "$lazy_dir")"
-  if ! nvim --headless "+Lazy! restore" +qa >"$restore_log" 2>&1; then
-    log "[error] nvim plugins: Lazy restore failed, see $restore_log"
-    exit 1
+  lazy_restore
+  if ! cmp -s "$saved_lock" "$lockfile"; then
+    cp "$saved_lock" "$lockfile"
+    lazy_restore
   fi
-  if [ "$before" = "$(plugin_revs "$lazy_dir")" ]; then
+  if ! cmp -s "$saved_lock" "$lockfile"; then
+    cp "$saved_lock" "$lockfile"
+  fi
+  rm -f "$saved_lock"
+  mismatched="$(lock_mismatches "$lazy_dir" "$lockfile")"
+  if [ -n "$mismatched" ]; then
+    log "[error] nvim plugins not on nvim/lazy-lock.json's commits: ${mismatched}(see $restore_log)"
+    exit 1
+  elif [ "$before" = "$(plugin_revs "$lazy_dir")" ]; then
     log "[ok] nvim plugins (match nvim/lazy-lock.json)"
     unchanged=$((unchanged + 1))
   else
