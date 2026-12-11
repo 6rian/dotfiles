@@ -2,6 +2,7 @@
 # ${x.label} for tuicr's dark side; the light side is tuicr's built-in
 # tokyo-night-day (config.toml: theme_dark / theme_light). tuicr rejects a
 # theme that is missing any key, so keep every key below.
+syntax_theme = "${x.name}.tmTheme"
 panel_bg = "${bg}"
 bg_highlight = "${bg_highlight}"
 fg_primary = "${fg}"
@@ -10,13 +11,13 @@ fg_dim = "${comment}"
 
 diff_add = "${green}"
 diff_del = "${red}"
-diff_add_bg = "${diff.add}"
-diff_del_bg = "${diff.delete}"
+diff_add_bg = "${x.diff_add_dim}"
+diff_del_bg = "${x.diff_delete_dim}"
 diff_context = "${fg_dark}"
 diff_hunk_header = "${blue1}"
 expanded_context_fg = "${dark5}"
-syntax_add_bg = "${diff.add}"
-syntax_del_bg = "${diff.delete}"
+syntax_add_bg = "${x.diff_add_dim}"
+syntax_del_bg = "${x.diff_delete_dim}"
 
 file_added = "${git.add}"
 file_modified = "${git.change}"

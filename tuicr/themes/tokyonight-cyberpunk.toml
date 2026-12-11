@@ -2,6 +2,7 @@
 # Tokyo Night Cyberpunk for tuicr's dark side; the light side is tuicr's built-in
 # tokyo-night-day (config.toml: theme_dark / theme_light). tuicr rejects a
 # theme that is missing any key, so keep every key below.
+syntax_theme = "tokyonight-cyberpunk.tmTheme"
 panel_bg = "#07080b"
 bg_highlight = "#292e42"
 fg_primary = "#f4f6fb"
@@ -10,13 +11,13 @@ fg_dim = "#5b6472"
 
 diff_add = "#7cff9b"
 diff_del = "#f7768e"
-diff_add_bg = "#243e4a"
-diff_del_bg = "#4a272f"
+diff_add_bg = "#16232b"
+diff_del_bg = "#29181d"
 diff_context = "#a9b1d6"
 diff_hunk_header = "#2ac3de"
 expanded_context_fg = "#737aa2"
-syntax_add_bg = "#243e4a"
-syntax_del_bg = "#4a272f"
+syntax_add_bg = "#16232b"
+syntax_del_bg = "#29181d"
 
 file_added = "#449dab"
 file_modified = "#6183bb"

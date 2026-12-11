@@ -141,6 +141,9 @@ for _, v in ipairs(variants) do
     -- dark-only: tuicr's light side is its built-in tokyo-night-day, and the
     -- NixOS desktop (sway/waybar/mako/fuzzel) has no light mode.
     write('tuicr/themes/' .. n .. '.toml', render('tuicr.toml', c))
+    -- tuicr's default syntax theme (base16-ocean) is unreadable on the diff
+    -- backgrounds; give it tokyonight's own tmTheme instead.
+    write('tuicr/themes/' .. n .. '.tmTheme', extra('sublime', c, g, o))
     write('waybar/colors.css', render('waybar-colors.css', c))
     splice('sway/theme.conf', '#', render('sway.conf', c))
     splice('mako/config', '#', render('mako.conf', c))

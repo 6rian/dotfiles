@@ -23,7 +23,7 @@ to write every other tool's theme:
 | Windows Terminal | `windows-terminal/tokyonight-{cyberpunk,day}.json` | tokyonight extra, installed by hand |
 | tmux (tmux2k) | `tmux/theme-{dark,light}.conf` | `templates/tmux2k.conf` |
 | Claude Code | `claude/themes/tokyonight-{cyberpunk,day}.json` | `templates/claude.json` |
-| tuicr | `tuicr/themes/tokyonight-cyberpunk.toml` (light: built-in `tokyo-night-day`) | `templates/tuicr.toml` |
+| tuicr | `tuicr/themes/tokyonight-cyberpunk.{toml,tmTheme}` (light: built-in `tokyo-night-day`) | `templates/tuicr.toml`; syntax colors from the sublime extra |
 | fuzzel | `[colors]` block in `fuzzel/fuzzel.ini` | tokyonight extra, dark only |
 | sway, mako, waybar | marked block in `sway/theme.conf` and `mako/config`; `waybar/colors.css` | `templates/`, dark only |
 
