@@ -1,0 +1,8 @@
+[dry-run] nothing will be changed
+[ok] .zshrc
+[removed-stale] .config/tmux (was a symlink -> /old/tmux, now a real directory)
+[replaced-non-symlink] .config/nvim (a real file or directory was in the way)
+[error] .claude/settings.json (has local changes)
+  + enabledPlugins.w@m = true   (only in local)
+[skip] nvim plugins (nvim not installed)
+changed=2 unchanged=1

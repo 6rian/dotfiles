@@ -5,3 +5,6 @@
 # produced spurious diffs from Lua's non-deterministic table iteration
 # order on each write.
 nvim/colors/xeno-*.lua
+
+# The installer binary, built by install.sh from install/
+install/bin/
