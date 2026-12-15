@@ -32,11 +32,17 @@
 # instead, which is intentionally never tracked or deployed by this
 # script at all.
 #
-# `copy-guarded` entries are `copy` entries whose live destination may
-# hold edits worth keeping (e.g. a setting changed via Claude Code's
-# /config). If the destination differs from the repo's version, the diff
-# is printed and the script exits without touching anything further;
-# re-run with -o/--overwrite to replace it.
+# `copy-guarded` entries are `copy` entries for JSON files whose live
+# destination may hold edits worth keeping (e.g. work-only plugins
+# enabled on one machine). The repo's version is always the base; the
+# live file is compared with it as JSON (key order and formatting are
+# ignored) and each real difference -- a key added, changed or deleted
+# locally, or an entry added to / removed from a list of strings -- is
+# shown with a keep-it prompt. The repo's file is then copied into place
+# with the kept changes applied on top. Without a terminal to prompt on
+# (e.g. under Ansible), the differences are printed and the script exits
+# without touching anything further. -o/--overwrite skips all of this
+# and copies the repo's version as is. Needs jq.
 #
 # `seed` entries are the opposite of `copy`: the destination is genuinely
 # per-machine state that this repo must never track (e.g.
@@ -204,17 +210,107 @@ ensure_copy_dir() {
   done < <(cd "$REPO_DIR/$1" && find . -type f | sed 's|^\./||' | sort)
 }
 
+# One JSON object per line for each real difference between the repo's
+# JSON ($1) and the live one ($2). `kind` is added / changed / removed
+# (a key), or list-added / list-removed (one entry of a list of strings,
+# numbers or booleans -- order ignored). Lists holding objects or lists
+# are compared as one value.
+json_changes() {
+  jq -n -c --slurpfile r "$1" --slurpfile l "$2" '
+    def scalars: all(.[]; type != "object" and type != "array");
+    def diff($r; $l; $p):
+      if ($r | type) == "object" and ($l | type) == "object" then
+        ($r + $l | keys_unsorted[]) as $k
+        | if ($r | has($k) | not) then
+            # A new object or list of scalars: offer each key/entry on its own
+            if ($l[$k] | type) == "object" then diff({}; $l[$k]; $p + [$k])
+            elif ($l[$k] | type) == "array" and ($l[$k] | scalars) then diff([]; $l[$k]; $p + [$k])
+            else {kind: "added", path: ($p + [$k]), value: $l[$k]} end
+          elif ($l | has($k) | not) then {kind: "removed", path: ($p + [$k]), repo: $r[$k]}
+          else diff($r[$k]; $l[$k]; $p + [$k]) end
+      elif ($r | type) == "array" and ($l | type) == "array" and ($r | scalars) and ($l | scalars) then
+        (($l - $r)[] | {kind: "list-added", path: $p, value: .}),
+        (($r - $l)[] | {kind: "list-removed", path: $p, value: .})
+      elif $r == $l then empty
+      else {kind: "changed", path: $p, repo: $r, value: $l} end;
+    diff($r[0]; $l[0]; [])'
+}
+
+# The repo's JSON ($1) with the changes in $2 (json_changes lines) applied.
+json_apply_changes() {
+  jq --slurpfile ops "$2" '
+    reduce $ops[] as $o (.;
+      if $o.kind == "added" or $o.kind == "changed" then setpath($o.path; $o.value)
+      elif $o.kind == "removed" then delpaths([$o.path])
+      elif $o.kind == "list-added" then
+        setpath($o.path; (getpath($o.path) // []) | if any(.[]; . == $o.value) then . else . + [$o.value] end)
+      elif $o.kind == "list-removed" then setpath($o.path; (getpath($o.path) // []) - [$o.value])
+      else . end)' "$1"
+}
+
+describe_change() {
+  jq -r '
+    (.path | join(".")) as $p
+    | if .kind == "added" then "  + \($p) = \(.value | tojson)   (only in local)"
+      elif .kind == "changed" then "  ~ \($p): \(.repo | tojson) (repo) -> \(.value | tojson) (local)"
+      elif .kind == "removed" then "  - \($p)   (deleted locally; repo has \(.repo | tojson))"
+      elif .kind == "list-added" then "  + \($p) += \(.value | tojson)   (only in local)"
+      else "  - \($p) -= \(.value | tojson)   (deleted locally)" end' <<< "$1"
+}
+
 ensure_copy_guarded() {
   local src="$REPO_DIR/$1"
   local dest="$TARGET_HOME/$2"
 
-  if [ "$overwrite" -eq 0 ] && [ -f "$dest" ] && [ ! -L "$dest" ] && ! cmp -s "$src" "$dest"; then
-    log "[error] $2 differs from the repo's $1 -- pass -o or --overwrite to replace it"
-    diff -u "$dest" "$src" || true
+  if [ "$overwrite" -eq 1 ] || [ ! -f "$dest" ] || [ -L "$dest" ] || cmp -s "$src" "$dest"; then
+    ensure_copy "$1" "$2"
+    return
+  fi
+
+  if ! command -v jq >/dev/null 2>&1; then
+    log "[error] $2 differs from the repo's $1 and jq (needed to merge them) isn't installed -- install jq, or pass -o or --overwrite to replace it"
     exit 1
   fi
 
-  ensure_copy "$1" "$2"
+  local changes
+  changes="$(json_changes "$src" "$dest")" || {
+    log "[error] couldn't compare $2 with the repo's $1 as JSON -- fix it, or pass -o or --overwrite to replace it"
+    exit 1
+  }
+
+  if [ -z "$changes" ]; then
+    log "[ok] $2 (differs from $1 only in key order or formatting)"
+    unchanged=$((unchanged + 1))
+    return
+  fi
+
+  if [ ! -t 0 ]; then
+    log "[error] $2 has local changes not in the repo's $1:"
+    while IFS= read -r change; do describe_change "$change"; done <<< "$changes"
+    log "  Run install.sh in a terminal to choose which to keep, or pass -o or --overwrite to replace it"
+    exit 1
+  fi
+
+  log "$2 has local changes not in the repo's $1:"
+  local kept_file kept=0 total=0 change answer
+  kept_file="$(mktemp)"
+  while IFS= read -r change <&3; do
+    total=$((total + 1))
+    describe_change "$change"
+    read -r -p "    Keep this change? [Y/n] " answer
+    case "$answer" in
+      [nN]|[nN][oO]) ;;
+      *) printf '%s\n' "$change" >> "$kept_file"; kept=$((kept + 1)) ;;
+    esac
+  done 3<<< "$changes"
+
+  local merged
+  merged="$(mktemp "$dest.XXXXXX")"
+  json_apply_changes "$src" "$kept_file" > "$merged"
+  rm -f "$kept_file"
+  mv "$merged" "$dest"
+  log "[changed] $2 (repo's $1 + ${kept} of ${total} local changes kept)"
+  changed=$((changed + 1))
 }
 
 ensure_seed() {
