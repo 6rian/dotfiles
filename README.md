@@ -2,7 +2,7 @@
 
 ## Dev Env Setup Process
 
-On a host managed by the `cyberdelia.lab` homelab repo (`github.com/6rian/cyberdelia.lab`, private), this repo is cloned and symlinked into place by Ansible. On any other host (e.g. a work laptop that will never run this project's Ansible), `install.sh` in this repo does the same symlinking on its own — see "Manual setup" below. Either way, an SSH key registered with GitHub is a real prerequisite, since this repo itself is private:
+On a host managed by the `cyberdelia.lab` homelab repo (`github.com/6rian/cyberdelia.lab`, private), this repo is cloned and symlinked into place by Ansible. On any other host (e.g. a work laptop that will never run this project's Ansible), `install.sh` in this repo does the same setup on its own — see "Manual setup" below. Either way, an SSH key registered with GitHub is a real prerequisite, since this repo itself is private:
 
 - [ ] `ssh-keygen -t ed25519 -C "wbgriffin@pm.me"`
 - [ ] [add the public key to GitHub](https://github.com/settings/keys)
@@ -20,24 +20,16 @@ Both are idempotent — safe to re-run any time; a clean run reports `changed=0`
 
 ```sh
 git clone git@github.com:6rian/dotfiles.git ~/repos/dotfiles
-~/repos/dotfiles/install.sh
+~/repos/dotfiles/install.sh --mac   # leave out --mac on Linux
 ```
 
-`install.sh` only symlinks this repo into place — it doesn't install
-Neovim/tmux/mise/Homebrew packages/etc. Same idempotency guarantee as the
-Ansible path (a clean re-run reports `changed=0`), and it self-heals
-symlinks left over from an old repo layout rather than leaving them
-stale. See the homelab repo's `context/research/dotfiles-symlinks.md` and
-`context/tasks/2026-09-08-dotfiles-install-script/plan.md` for the full
-design rationale.
+`install.sh` puts this repo's config in place, and `--mac` also installs the
+Brewfile's formulae and casks. It doesn't install Neovim, tmux, mise, etc.
+on Linux; Ansible does that on managed hosts. See [Install](#install) for
+everything it does and its options.
 
-On a Mac, also install this repo's Homebrew formulae/casks by hand —
-additive only, same guarantee as the Ansible path (never uninstalls
-anything not listed):
-
-```sh
-brew bundle --file=~/repos/dotfiles/Brewfile
-```
+The Brewfile install is additive, as on the Ansible path: it installs
+what's missing and never uninstalls anything that isn't listed.
 
 A handful of casks need their own interactive sudo/`.pkg` install prompt
 mid-install and are deliberately left out of the Brewfile entirely —
@@ -68,6 +60,104 @@ in the Brewfile was checked that way — none have a `pkg` or `postflight`
 artifact, so no further additions are expected.
 
 > [!IMPORTANT] Your terminal must have a [Nerd Font](https://www.nerdfonts.com/) installed.
+
+## Install
+
+`install.sh` builds and runs the installer in [`install/`](install/), a Go
+app. Run it again after every pull: a run where everything is already in
+place changes nothing. It:
+
+1. initializes git submodules (the tmux plugins)
+2. with `--mac`, installs the Brewfile with `brew bundle`
+3. puts everything in [`install/manifest.yaml`](install/manifest.yaml) in
+   place: symlinks, copies and directories under `$HOME`
+4. on the first run, sets the theme to the dark variant (`theme-switch --init`)
+5. moves every Neovim plugin to the commit `nvim/lazy-lock.json` pins
+   (see [`nvim/README.md`](nvim/README.md), "Plugin updates")
+
+It also repairs what an older layout of this repo left behind: a symlink to
+a source that has moved is relinked, and a symlink where a real directory
+now belongs is replaced. It only touches the destinations the manifest
+lists.
+
+| Option | What it does |
+|---|---|
+| `-n`, `--dry-run` | Show what would change, and change nothing. |
+| `--mac` | Also install the Brewfile's formulae and casks (macOS only). |
+| `-o`, `--overwrite` | Replace `~/.claude/settings.json` with the repo's version, without asking which local changes to keep. |
+| `--plain` | Print one line per result instead of the TUI. |
+| `-h`, `--help` | List the options. |
+
+**Building it.** `install.sh` rebuilds the binary (`install/bin/install`,
+not tracked) whenever the Go sources are newer, e.g. after a pull. It uses
+`go` (1.26 or newer) from `PATH`, or else `mise exec go@1.27`, which installs that Go on first
+use. With neither, it stops and says so.
+
+**In a terminal** you get a TUI: each section fills in as it runs, listing
+only what changed, was skipped or failed. Things already in place are just
+counted.
+
+**Without a terminal** (Ansible, the NixOS login service), or with
+`--plain`, it prints a `[status] destination (detail)` line per result,
+then `changed=N unchanged=M` as the last line. Ansible and the NixOS
+service read that last line. The exit status is 0 on success, 1 on any
+failure and 130 if you abort with Ctrl-C.
+
+### Local changes to Claude Code settings
+
+`~/.claude/settings.json` is copied, not linked, because Claude Code
+rewrites it in place. Some changes made on one machine are worth keeping,
+such as work-only plugins. If the live file differs from
+`claude/settings.json` in more than key order or formatting, the installer
+lists each difference (a key added, changed or deleted, or an entry added
+to or removed from a list) in a checklist. Every change starts checked:
+uncheck any you don't want and press Enter. The repo's version is written
+with the checked changes applied on top. If you keep every change, the
+file isn't touched.
+
+It doesn't remember your answers, so the same changes come up on the next
+run. Without a terminal it can't ask, so it lists the changes and fails:
+run it in a terminal, or pass `-o`.
+
+### Adding a config file
+
+Add an entry to `install/manifest.yaml` in the right group. `src` is
+relative to the repo root and `dest` to `$HOME`:
+
+```yaml
+- { kind: link, src: tmux/new.conf, dest: .config/tmux/new.conf }
+```
+
+| Kind | Use it for |
+|---|---|
+| `link` | Most config: `dest` is a symlink to `src`. |
+| `dir` | A real directory holding both managed and unmanaged files, e.g. `~/.config/tmux`. List it before the entries that go inside it. |
+| `copy` | Files an app rewrites in place; a symlink would put those writes in this repo's working tree. A directory `src` is copied file by file. |
+| `copy-guarded` | A `copy` of a JSON file whose local changes may be worth keeping (see above). |
+| `seed` | A per-machine file this repo must never track: copied from a template only when it doesn't exist yet. |
+| `repos-compat` | Only `~/working/repos`: a symlink to a legacy `~/repos` if one exists, otherwise a real directory. |
+
+No rebuild is needed: the installer reads the manifest when it runs.
+`go test ./...` in `install/` checks the manifest and that every `src`
+exists.
+
+### Working on the installer
+
+```sh
+cd install && go test ./...
+```
+
+| Package | Does |
+|---|---|
+| `internal/manifest` | Reads and validates `manifest.yaml`. |
+| `internal/ops` | One file per manifest kind. |
+| `internal/jsonmerge`, `internal/jsonv` | The Claude settings diff and merge; JSON that keeps key order. |
+| `internal/steps` | Submodules, Homebrew, theme and nvim plugins. |
+| `internal/engine` | Runs everything in order and reports progress. |
+| `internal/ui/tui`, `internal/ui/plain` | The two outputs. |
+
+CI (`.github/workflows/install.yml`) runs `gofmt`, `go vet` and `go test` on
+Linux and macOS.
 
 ## Theme
 
