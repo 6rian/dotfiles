@@ -182,13 +182,22 @@ func TestHomebrew(t *testing.T) {
 	f.Handlers[check] = runner.Fail("brew bundle can't satisfy your Brewfile's dependencies.\n→ Formula bat needs to be installed or updated.\n→ Cask ghostty needs to be installed or updated.\nSatisfy missing dependencies with `brew bundle install`.\n")
 	env.DryRun = true
 	r := homebrew(ctx, env)
-	want(t, r, result.Updated, "would install 2")
+	want(t, r, result.Updated, "would install or upgrade 2")
 	if strings.Join(r.Lines, ",") != "Formula bat,Cask ghostty" {
 		t.Fatal(r.Lines)
 	}
 	env.DryRun = false
 	f.Handlers[install] = runner.Out("Installing bat\n")
-	want(t, homebrew(ctx, env), result.Updated, "installed 2")
-	f.Handlers[install] = runner.Fail("Error: boom")
-	want(t, homebrew(ctx, env), result.Failed, "dotfiles-brew-bundle.log")
+	want(t, homebrew(ctx, env), result.Updated, "installed or upgraded 2")
+	f.Handlers[install] = runner.Fail("Installing bat\n==> Downloading ghostty\nError: Download failed on Cask 'ghostty'\nInstalling ghostty has failed!\n`brew bundle` failed! 1 Brewfile dependency failed to install\n")
+	r = homebrew(ctx, env)
+	want(t, r, result.Failed, "dotfiles-brew-bundle.log")
+	wantLines := "Error: Download failed on Cask 'ghostty'|Installing ghostty has failed!|`brew bundle` failed! 1 Brewfile dependency failed to install"
+	if got := strings.Join(r.Lines, "|"); got != wantLines {
+		t.Fatalf("brew's reasons not shown: %s", got)
+	}
+	f.Handlers[install] = runner.Fail("something unexpected")
+	if r = homebrew(ctx, env); strings.Join(r.Lines, ",") != "Formula bat,Cask ghostty" {
+		t.Fatalf("no reasons found: should fall back to what was missing, got %v", r.Lines)
+	}
 }

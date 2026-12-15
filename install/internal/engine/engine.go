@@ -32,7 +32,10 @@ type Config struct {
 // Item is one thing to put in place: a manifest entry or a step.
 type Item struct {
 	Label string
-	run   func(ctx context.Context) []result.Result
+	// KeepGoing: a failure here is reported and fails the run, but the
+	// items after it still run.
+	KeepGoing bool
+	run       func(ctx context.Context) []result.Result
 }
 
 // Section is a titled list of items.
@@ -68,11 +71,7 @@ func Plan(cfg Config) []Section {
 		}}
 	}
 
-	boot := Section{Name: "Bootstrap", Items: []Item{step(steps.Submodules)}}
-	if cfg.Mac {
-		boot.Items = append(boot.Items, step(steps.Homebrew))
-	}
-	plan := []Section{boot}
+	plan := []Section{{Name: "Bootstrap", Items: []Item{step(steps.Submodules)}}}
 
 	oenv := ops.Env{Repo: cfg.Repo, Home: cfg.Home, DryRun: cfg.DryRun,
 		Overwrite: cfg.Overwrite, Decide: cfg.Decide}
@@ -86,13 +85,24 @@ func Plan(cfg Config) []Section {
 		plan = append(plan, sec)
 	}
 
+	// Homebrew runs after the config files, so a cask that fails to
+	// download doesn't leave them unlinked, and before the nvim step, so a
+	// Neovim the Brewfile installs is there for it. Its failure doesn't stop
+	// the run.
+	if cfg.Mac {
+		brew := step(steps.Homebrew)
+		brew.KeepGoing = true
+		plan = append(plan, Section{Name: "Homebrew", Items: []Item{brew}})
+	}
+
 	return append(plan, Section{Name: "Post-install", Items: []Item{
 		step(steps.ThemeVariant),
 		step(steps.NvimPlugins),
 	}})
 }
 
-// Run goes through the plan in order and stops at the first failure.
+// Run goes through the plan in order and stops at the first failure,
+// except after an item marked KeepGoing; then Summary.Err is still set.
 // Cancelling ctx stops it before the next item.
 func Run(ctx context.Context, plan []Section, rep Reporter) Summary {
 	start := time.Now()
@@ -107,13 +117,17 @@ func Run(ctx context.Context, plan []Section, rep Reporter) Summary {
 			rep.Start(si, ii)
 			rs := item.run(ctx)
 			rep.Finish(si, ii, rs)
+			failedHere := false
 			for _, r := range rs {
 				sum.Add(r)
-				if r.Status == result.Failed && sum.Err == nil {
-					sum.Err = fmt.Errorf("%s: %s", r.Name, r.Detail)
+				if r.Status == result.Failed {
+					failedHere = true
+					if sum.Err == nil {
+						sum.Err = fmt.Errorf("%s: %s", r.Name, r.Detail)
+					}
 				}
 			}
-			if sum.Err != nil {
+			if failedHere && (!item.KeepGoing || ctx.Err() != nil) {
 				if ctx.Err() != nil {
 					sum.Err = ErrAborted
 				}

@@ -68,9 +68,13 @@ app. Run it again after every pull: a run where everything is already in
 place changes nothing. It:
 
 1. initializes git submodules (the tmux plugins)
-2. with `--mac`, installs the Brewfile with `brew bundle`
-3. puts everything in [`install/manifest.yaml`](install/manifest.yaml) in
+2. puts everything in [`install/manifest.yaml`](install/manifest.yaml) in
    place: symlinks, copies and directories under `$HOME`
+3. with `--mac`, installs the Brewfile with `brew bundle`, which also
+   upgrades listed entries that are outdated. If an entry fails,
+   brew's error lines are shown and the rest of the run still happens, but
+   the run fails at the end. The full output is in
+   `~/.local/state/dotfiles-brew-bundle.log`.
 4. on the first run, sets the theme to the dark variant (`theme-switch --init`)
 5. moves every Neovim plugin to the commit `nvim/lazy-lock.json` pins
    (see [`nvim/README.md`](nvim/README.md), "Plugin updates")

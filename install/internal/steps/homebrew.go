@@ -15,6 +15,9 @@ import (
 // `brew bundle cleanup`, so nothing that isn't listed is ever uninstalled.
 // Casks that need an interactive sudo prompt are deliberately not in the
 // Brewfile (see README.md).
+//
+// A failure here doesn't stop the run (see engine.Plan): the rest of the
+// install still happens, and the run still fails at the end.
 var Homebrew = Step{Name: "homebrew (Brewfile)", Do: homebrew}
 
 func homebrew(ctx context.Context, env Env) result.Result {
@@ -37,16 +40,22 @@ func homebrew(ctx context.Context, env Env) result.Result {
 	}
 	if env.DryRun {
 		return result.Result{Name: name, Status: result.Updated,
-			Detail: fmt.Sprintf("would install %d", len(missing)), Lines: missing}
+			Detail: fmt.Sprintf("would install or upgrade %d", len(missing)), Lines: missing}
 	}
 	out, err = env.Run.Run(ctx, env.Repo, brew, "bundle", "install", "--file="+brewfile)
 	writeLog(logPath, out)
 	if err != nil {
+		// Show brew's own reasons, so the cause is visible without the log
+		// (e.g. in Ansible output); fall back to what was missing.
+		lines := failuresFromInstall(string(out))
+		if len(lines) == 0 {
+			lines = missing
+		}
 		return result.Result{Name: name, Status: result.Failed,
-			Detail: "brew bundle failed, see " + tilde(env.Home, logPath), Lines: missing}
+			Detail: "brew bundle failed, full output in " + tilde(env.Home, logPath), Lines: lines}
 	}
 	return result.Result{Name: name, Status: result.Updated,
-		Detail: fmt.Sprintf("installed %d", len(missing)), Lines: missing}
+		Detail: fmt.Sprintf("installed or upgraded %d", len(missing)), Lines: missing}
 }
 
 // findBrew finds brew on PATH or at its default prefixes (Ansible and
@@ -74,4 +83,24 @@ func missingFromCheck(out string) []string {
 		}
 	}
 	return missing
+}
+
+// failuresFromInstall pulls brew's failure lines out of `brew bundle
+// install` output: "Error: ..." and "Installing X has failed!", plus the
+// closing "N Brewfile dependencies failed to install" count.
+func failuresFromInstall(out string) []string {
+	var lines []string
+	seen := map[string]bool{}
+	for _, line := range strings.Split(out, "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" || seen[line] {
+			continue
+		}
+		if strings.HasPrefix(line, "Error:") || strings.Contains(line, "has failed!") ||
+			strings.Contains(line, "failed to install") {
+			seen[line] = true
+			lines = append(lines, line)
+		}
+	}
+	return lines
 }

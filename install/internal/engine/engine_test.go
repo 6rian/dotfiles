@@ -133,7 +133,37 @@ func TestPlanSections(t *testing.T) {
 		t.Fatal(got)
 	}
 	cfg.Mac = true
-	if items := Plan(cfg)[0].Items; len(items) != 2 || items[1].Label != "homebrew (Brewfile)" {
-		t.Fatal("--mac should add the Brewfile step to Bootstrap")
+	names = nil
+	for _, s := range Plan(cfg) {
+		names = append(names, s.Name)
+	}
+	if got := strings.Join(names, ","); got != "Bootstrap,Shell,Claude Code,Working dirs,Homebrew,Post-install" {
+		t.Fatalf("--mac should run Homebrew after the config files: %s", got)
+	}
+}
+
+// A Brewfile failure fails the run, but the steps after it still run.
+func TestHomebrewFailureKeepsGoing(t *testing.T) {
+	cfg := setup(t)
+	cfg.Mac = true
+	fake := cfg.Runner.(*runner.Fake)
+	fake.Paths = map[string]string{"brew": "/bin/brew"}
+	brewfile := filepath.Join(cfg.Repo, "Brewfile")
+	fake.Handlers["/bin/brew bundle check --verbose --file="+brewfile] = runner.Fail("→ Cask bad needs to be installed or updated.")
+	fake.Handlers["/bin/brew bundle install --file="+brewfile] = runner.Fail("Error: Download failed on Cask 'bad'\nInstalling bad has failed!")
+
+	rec := &recorder{}
+	sum := Run(context.Background(), Plan(cfg), rec)
+	if sum.Err == nil || !strings.Contains(sum.Err.Error(), "brew bundle failed") {
+		t.Fatalf("err = %v", sum.Err)
+	}
+	got := strings.Join(rec.lines, "\n")
+	for _, want := range []string{"changed .zshrc", "error homebrew (Brewfile)", "changed theme variant", "skip nvim plugins"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %q in:\n%s", want, got)
+		}
+	}
+	if strings.Index(got, "changed .zshrc") > strings.Index(got, "error homebrew") {
+		t.Fatal("Homebrew ran before the config files")
 	}
 }
