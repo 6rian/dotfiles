@@ -173,8 +173,8 @@ func TestHomebrew(t *testing.T) {
 	ctx := context.Background()
 	f := &runner.Fake{Handlers: map[string]func(string) ([]byte, error){}, Paths: map[string]string{"brew": "/opt/homebrew/bin/brew"}}
 	env := newEnv(t, f)
-	check := "/opt/homebrew/bin/brew bundle check --verbose --file=" + filepath.Join(env.Repo, "Brewfile")
-	install := "/opt/homebrew/bin/brew bundle install --file=" + filepath.Join(env.Repo, "Brewfile")
+	check := "/opt/homebrew/bin/brew bundle check --verbose --no-upgrade --file=" + filepath.Join(env.Repo, "Brewfile")
+	install := "/opt/homebrew/bin/brew bundle install --no-upgrade --file=" + filepath.Join(env.Repo, "Brewfile")
 
 	f.Handlers[check] = runner.Out("The Brewfile's dependencies are satisfied.")
 	want(t, homebrew(ctx, env), result.OK, "installed")
@@ -182,13 +182,13 @@ func TestHomebrew(t *testing.T) {
 	f.Handlers[check] = runner.Fail("brew bundle can't satisfy your Brewfile's dependencies.\n→ Formula bat needs to be installed or updated.\n→ Cask ghostty needs to be installed or updated.\nSatisfy missing dependencies with `brew bundle install`.\n")
 	env.DryRun = true
 	r := homebrew(ctx, env)
-	want(t, r, result.Updated, "would install or upgrade 2")
+	want(t, r, result.Updated, "would install 2")
 	if strings.Join(r.Lines, ",") != "Formula bat,Cask ghostty" {
 		t.Fatal(r.Lines)
 	}
 	env.DryRun = false
 	f.Handlers[install] = runner.Out("Installing bat\n")
-	want(t, homebrew(ctx, env), result.Updated, "installed or upgraded 2")
+	want(t, homebrew(ctx, env), result.Updated, "installed 2")
 	f.Handlers[install] = runner.Fail("Installing bat\n==> Downloading ghostty\nError: Download failed on Cask 'ghostty'\nInstalling ghostty has failed!\n`brew bundle` failed! 1 Brewfile dependency failed to install\n")
 	r = homebrew(ctx, env)
 	want(t, r, result.Failed, "dotfiles-brew-bundle.log")
@@ -199,5 +199,25 @@ func TestHomebrew(t *testing.T) {
 	f.Handlers[install] = runner.Fail("something unexpected")
 	if r = homebrew(ctx, env); strings.Join(r.Lines, ",") != "Formula bat,Cask ghostty" {
 		t.Fatalf("no reasons found: should fall back to what was missing, got %v", r.Lines)
+	}
+}
+
+func TestHomebrewUpgrade(t *testing.T) {
+	ctx := context.Background()
+	f := &runner.Fake{Handlers: map[string]func(string) ([]byte, error){}, Paths: map[string]string{"brew": "/b/brew"}}
+	env := newEnv(t, f)
+	env.Upgrade = true
+	brewfile := "--file=" + filepath.Join(env.Repo, "Brewfile")
+	f.Handlers["/b/brew bundle check --verbose "+brewfile] = runner.Fail("→ Formula tmux needs to be installed or updated.")
+	f.Handlers["/b/brew bundle install "+brewfile] = runner.Out("Upgrading tmux")
+
+	env.DryRun = true
+	want(t, homebrew(ctx, env), result.Updated, "would install or upgrade 1")
+	env.DryRun = false
+	want(t, homebrew(ctx, env), result.Updated, "installed or upgraded 1")
+	for _, c := range f.Calls {
+		if strings.Contains(c, "--no-upgrade") {
+			t.Fatalf("--upgrade still passed --no-upgrade: %s", c)
+		}
 	}
 }

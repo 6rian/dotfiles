@@ -18,6 +18,7 @@ type Env struct {
 	StateHome string // $XDG_STATE_HOME, or ~/.local/state
 	DataHome  string // $XDG_DATA_HOME, or ~/.local/share
 	DryRun    bool
+	Upgrade   bool // Homebrew: also upgrade outdated Brewfile entries
 	Run       runner.Runner
 }
 

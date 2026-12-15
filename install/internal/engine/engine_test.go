@@ -149,8 +149,8 @@ func TestHomebrewFailureKeepsGoing(t *testing.T) {
 	fake := cfg.Runner.(*runner.Fake)
 	fake.Paths = map[string]string{"brew": "/bin/brew"}
 	brewfile := filepath.Join(cfg.Repo, "Brewfile")
-	fake.Handlers["/bin/brew bundle check --verbose --file="+brewfile] = runner.Fail("→ Cask bad needs to be installed or updated.")
-	fake.Handlers["/bin/brew bundle install --file="+brewfile] = runner.Fail("Error: Download failed on Cask 'bad'\nInstalling bad has failed!")
+	fake.Handlers["/bin/brew bundle check --verbose --no-upgrade --file="+brewfile] = runner.Fail("→ Cask bad needs to be installed or updated.")
+	fake.Handlers["/bin/brew bundle install --no-upgrade --file="+brewfile] = runner.Fail("Error: Download failed on Cask 'bad'\nInstalling bad has failed!")
 
 	rec := &recorder{}
 	sum := Run(context.Background(), Plan(cfg), rec)

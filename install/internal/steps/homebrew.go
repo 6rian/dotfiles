@@ -11,7 +11,8 @@ import (
 )
 
 // Homebrew installs whatever the repo's Brewfile lists that's missing
-// (`--mac` only). Additive only, like the Ansible path: it never runs
+// (`--mac` only). Outdated entries are left alone unless env.Upgrade
+// (`--upgrade`) is set: brew bundle would otherwise upgrade them too. Additive only, like the Ansible path: it never runs
 // `brew bundle cleanup`, so nothing that isn't listed is ever uninstalled.
 // Casks that need an interactive sudo prompt are deliberately not in the
 // Brewfile (see README.md).
@@ -29,8 +30,23 @@ func homebrew(ctx context.Context, env Env) result.Result {
 	brewfile := filepath.Join(env.Repo, "Brewfile")
 	logPath := filepath.Join(env.StateHome, "dotfiles-brew-bundle.log")
 
-	out, err := env.Run.Run(ctx, env.Repo, brew, "bundle", "check", "--verbose", "--file="+brewfile)
+	args := func(cmd string, extra ...string) []string {
+		a := append([]string{"bundle", cmd}, extra...)
+		if !env.Upgrade {
+			a = append(a, "--no-upgrade")
+		}
+		return append(a, "--file="+brewfile)
+	}
+	wouldDo, did := "would install", "installed"
+	if env.Upgrade {
+		wouldDo, did = "would install or upgrade", "installed or upgraded"
+	}
+
+	out, err := env.Run.Run(ctx, env.Repo, brew, args("check", "--verbose")...)
 	if err == nil {
+		if env.Upgrade {
+			return ok(name, "everything in the Brewfile is installed and up to date")
+		}
 		return ok(name, "everything in the Brewfile is installed")
 	}
 	missing := missingFromCheck(string(out))
@@ -40,9 +56,9 @@ func homebrew(ctx context.Context, env Env) result.Result {
 	}
 	if env.DryRun {
 		return result.Result{Name: name, Status: result.Updated,
-			Detail: fmt.Sprintf("would install or upgrade %d", len(missing)), Lines: missing}
+			Detail: fmt.Sprintf("%s %d", wouldDo, len(missing)), Lines: missing}
 	}
-	out, err = env.Run.Run(ctx, env.Repo, brew, "bundle", "install", "--file="+brewfile)
+	out, err = env.Run.Run(ctx, env.Repo, brew, args("install")...)
 	writeLog(logPath, out)
 	if err != nil {
 		// Show brew's own reasons, so the cause is visible without the log
@@ -55,7 +71,7 @@ func homebrew(ctx context.Context, env Env) result.Result {
 			Detail: "brew bundle failed, full output in " + tilde(env.Home, logPath), Lines: lines}
 	}
 	return result.Result{Name: name, Status: result.Updated,
-		Detail: fmt.Sprintf("installed or upgraded %d", len(missing)), Lines: missing}
+		Detail: fmt.Sprintf("%s %d", did, len(missing)), Lines: missing}
 }
 
 // findBrew finds brew on PATH or at its default prefixes (Ansible and

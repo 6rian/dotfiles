@@ -23,7 +23,8 @@ type Config struct {
 	StateHome, DataHome string
 	DryRun              bool
 	Overwrite           bool // -o: replace copy-guarded files without asking
-	Mac                 bool // --mac: install the Brewfile first
+	Mac                 bool // --mac: install what the Brewfile lists that's missing
+	Upgrade             bool // --upgrade: with Mac, also upgrade outdated entries
 	Manifest            manifest.Manifest
 	Runner              runner.Runner
 	Decide              ops.Decider
@@ -64,7 +65,7 @@ var ErrAborted = errors.New("aborted")
 // Plan lists the sections a run of cfg will go through, in order.
 func Plan(cfg Config) []Section {
 	senv := steps.Env{Repo: cfg.Repo, Home: cfg.Home, StateHome: cfg.StateHome,
-		DataHome: cfg.DataHome, DryRun: cfg.DryRun, Run: cfg.Runner}
+		DataHome: cfg.DataHome, DryRun: cfg.DryRun, Upgrade: cfg.Upgrade, Run: cfg.Runner}
 	step := func(s steps.Step) Item {
 		return Item{Label: s.Name, run: func(ctx context.Context) []result.Result {
 			return []result.Result{s.Do(ctx, senv)}

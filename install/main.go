@@ -40,8 +40,9 @@ Options:
   -o, --overwrite   replace copy-guarded files (~/.claude/settings.json)
                     with the repo's version instead of asking which local
                     changes to keep
-      --mac         also install the Brewfile's formulae and casks
-                    (additive: never uninstalls anything)
+      --mac         also install what the Brewfile lists that's missing
+                    (never upgrades or uninstalls anything)
+      --upgrade     with --mac, also upgrade outdated Brewfile entries
       --plain       print plain lines instead of the TUI (automatic
                     without a terminal)
   -h, --help        show this help
@@ -56,6 +57,7 @@ func run() int {
 	dryRun := fs.BoolP("dry-run", "n", false, "")
 	overwrite := fs.BoolP("overwrite", "o", false, "")
 	mac := fs.Bool("mac", false, "")
+	upgrade := fs.Bool("upgrade", false, "")
 	plainOut := fs.Bool("plain", false, "")
 	repoFlag := fs.String("repo", "", "")
 	_ = fs.MarkHidden("repo")
@@ -76,7 +78,11 @@ func run() int {
 		fmt.Fprintln(os.Stderr, "[error] "+err.Error())
 		return 1
 	}
-	cfg.DryRun, cfg.Overwrite, cfg.Mac = *dryRun, *overwrite, *mac
+	cfg.DryRun, cfg.Overwrite, cfg.Mac, cfg.Upgrade = *dryRun, *overwrite, *mac, *upgrade
+	if cfg.Upgrade && !cfg.Mac {
+		fmt.Fprintln(os.Stderr, "[error] --upgrade only works with --mac")
+		return 2
+	}
 	if cfg.Mac && runtime.GOOS != "darwin" {
 		fmt.Fprintln(os.Stderr, "[error] --mac only works on macOS")
 		return 1
@@ -171,6 +177,6 @@ func headerInfo(cfg engine.Config) tui.Info {
 	return tui.Info{
 		Host: host, Platform: runtime.GOOS + "/" + runtime.GOARCH,
 		Branch: git("rev-parse", "--abbrev-ref", "HEAD"), Commit: git("rev-parse", "--short", "HEAD"),
-		Repo: repo, DryRun: cfg.DryRun, Overwrite: cfg.Overwrite, Mac: cfg.Mac,
+		Repo: repo, DryRun: cfg.DryRun, Overwrite: cfg.Overwrite, Mac: cfg.Mac, Upgrade: cfg.Upgrade,
 	}
 }

@@ -26,7 +26,7 @@ import (
 // Info is shown in the header.
 type Info struct {
 	Host, Platform, Branch, Commit, Repo string
-	DryRun, Overwrite, Mac               bool
+	DryRun, Overwrite, Mac, Upgrade      bool
 }
 
 type state int
@@ -205,6 +205,9 @@ func (m Model) header(w int) string {
 	}
 	if m.info.Mac {
 		badges = append(badges, badge("+BREW", cBlue))
+	}
+	if m.info.Upgrade {
+		badges = append(badges, badge("+UPGRADE", cBlue))
 	}
 	out := "\n " + logo + "\n " + ansi.Truncate(meta, w-2, "…")
 	if len(badges) > 0 {

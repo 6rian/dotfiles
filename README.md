@@ -23,8 +23,9 @@ git clone git@github.com:6rian/dotfiles.git ~/repos/dotfiles
 ~/repos/dotfiles/install.sh --mac   # leave out --mac on Linux
 ```
 
-`install.sh` puts this repo's config in place, and `--mac` also installs the
-Brewfile's formulae and casks. It doesn't install Neovim, tmux, mise, etc.
+`install.sh` puts this repo's config in place, and `--mac` also installs
+what the Brewfile lists that's missing (add `--upgrade` to upgrade outdated
+entries too). It doesn't install Neovim, tmux, mise, etc.
 on Linux; Ansible does that on managed hosts. See [Install](#install) for
 everything it does and its options.
 
@@ -70,8 +71,9 @@ place changes nothing. It:
 1. initializes git submodules (the tmux plugins)
 2. puts everything in [`install/manifest.yaml`](install/manifest.yaml) in
    place: symlinks, copies and directories under `$HOME`
-3. with `--mac`, installs the Brewfile with `brew bundle`, which also
-   upgrades listed entries that are outdated. If an entry fails,
+3. with `--mac`, installs what the Brewfile lists that's missing, with
+   `brew bundle`. Outdated entries are only upgraded with `--upgrade`.
+   If an entry fails,
    brew's error lines are shown and the rest of the run still happens, but
    the run fails at the end. The full output is in
    `~/.local/state/dotfiles-brew-bundle.log`.
@@ -87,7 +89,8 @@ lists.
 | Option | What it does |
 |---|---|
 | `-n`, `--dry-run` | Show what would change, and change nothing. |
-| `--mac` | Also install the Brewfile's formulae and casks (macOS only). |
+| `--mac` | Also install what the Brewfile lists that's missing (macOS only). Never upgrades or uninstalls anything. |
+| `--upgrade` | With `--mac`, also upgrade Brewfile entries that are outdated. |
 | `-o`, `--overwrite` | Replace `~/.claude/settings.json` with the repo's version, without asking which local changes to keep. |
 | `--plain` | Print one line per result instead of the TUI. |
 | `-h`, `--help` | List the options. |
