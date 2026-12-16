@@ -64,12 +64,12 @@ artifact, so no further additions are expected.
 
 ## Install
 
-`install.sh` builds and runs the installer in [`installer/`](installer/), a Go
-app. Run it again after every pull: a run where everything is already in
+`install.sh` builds and runs the installer in [`installer/`](installer/), a
+TypeScript app. Run it again after every pull: a run where everything is already in
 place changes nothing. It:
 
 1. initializes git submodules (the tmux plugins)
-2. puts everything in [`installer/manifest.yaml`](installer/manifest.yaml) in
+2. puts everything in [`installer/manifest.json`](installer/manifest.json) in
    place: symlinks, copies and directories under `$HOME`
 3. with `--mac`, installs what the Brewfile lists that's missing, with
    `brew bundle`. Outdated entries are only upgraded with `--upgrade`.
@@ -95,10 +95,11 @@ lists.
 | `--plain` | Print one line per result instead of the TUI. |
 | `-h`, `--help` | List the options. |
 
-**Building it.** `install.sh` rebuilds the binary (`installer/bin/installer`,
-not tracked) whenever the Go sources are newer, e.g. after a pull. It uses
-`go` (1.26 or newer) from `PATH`, or else `mise exec go@1.27`, which installs that Go on first
-use. With neither, it stops and says so.
+**Building it.** `install.sh` runs `npm ci` when `package-lock.json`
+changes and rebuilds the app (`installer/dist/`, not tracked) whenever its
+sources are newer, e.g. after a pull. It uses `node` (22 or newer) from
+`PATH`, or else `mise exec node@24`, which installs that Node on first use.
+With neither, it stops and says so.
 
 **In a terminal** you get a TUI: each section fills in as it runs, listing
 only what changed, was skipped or failed. Things already in place are just
@@ -128,12 +129,15 @@ run it in a terminal, or pass `-o`.
 
 ### Adding a config file
 
-Add an entry to `installer/manifest.yaml` in the right group. `src` is
+Add an entry to `installer/manifest.json` in the right group. `src` is
 relative to the repo root and `dest` to `$HOME`:
 
-```yaml
-- { kind: link, src: tmux/new.conf, dest: .config/tmux/new.conf }
+```json
+{ "kind": "link", "src": "tmux/new.conf", "dest": ".config/tmux/new.conf" }
 ```
+
+[`manifest.schema.json`](installer/manifest.schema.json) describes the
+format, so editors with a JSON language server complete and check entries.
 
 | Kind | Use it for |
 |---|---|
@@ -145,26 +149,30 @@ relative to the repo root and `dest` to `$HOME`:
 | `repos-compat` | Only `~/working/repos`: a symlink to a legacy `~/repos` if one exists, otherwise a real directory. |
 
 No rebuild is needed: the installer reads the manifest when it runs.
-`go test ./...` in `installer/` checks the manifest and that every `src`
-exists.
+`npm test` in `installer/` checks the manifest and that every `src` exists.
 
 ### Working on the installer
 
 ```sh
-cd installer && go test ./...
+cd installer && npm install && npm test
 ```
 
-| Package | Does |
-|---|---|
-| `internal/manifest` | Reads and validates `manifest.yaml`. |
-| `internal/ops` | One file per manifest kind. |
-| `internal/jsonmerge`, `internal/jsonv` | The Claude settings diff and merge; JSON that keeps key order. |
-| `internal/steps` | Submodules, Homebrew, theme and nvim plugins. |
-| `internal/engine` | Runs everything in order and reports progress. |
-| `internal/ui/tui`, `internal/ui/plain` | The two outputs. |
+It's [Ink](https://github.com/vadimdemedes/ink) (React for the terminal)
+for the TUI, and [Vitest](https://vitest.dev) for the tests, which sit next
+to the code they test.
 
-CI (`.github/workflows/installer.yml`) runs `gofmt`, `go vet` and `go test` on
-Linux and macOS.
+| Module | Does |
+|---|---|
+| `src/manifest` | Reads and validates `manifest.json`. |
+| `src/ops` | One file per manifest kind. |
+| `src/jsonmerge`, `src/jsonv` | The Claude settings diff and merge; JSON that keeps key order. |
+| `src/steps` | Submodules, Homebrew, theme and nvim plugins. |
+| `src/engine` | Runs everything in order and reports progress. |
+| `src/ui/tui`, `src/ui/plain` | The two outputs. |
+
+`npm run typecheck` runs `tsc`, and `npm run format` runs Prettier. CI
+(`.github/workflows/installer.yml`) runs the format check, the typecheck
+and the tests on Linux and macOS.
 
 ## Theme
 

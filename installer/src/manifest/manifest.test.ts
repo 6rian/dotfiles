@@ -1,0 +1,73 @@
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, test } from "vitest";
+import { count, kinds, load, parse } from "./manifest.js";
+
+const installerDir = path.resolve(import.meta.dirname, "../..");
+
+describe("manifest", () => {
+  test("parses a valid manifest", () => {
+    const m = parse(
+      JSON.stringify({
+        $schema: "./manifest.schema.json",
+        groups: [
+          {
+            name: "One",
+            entries: [
+              { kind: "dir", dest: ".config/x" },
+              { kind: "link", src: "x/a", dest: ".config/x/a" },
+            ],
+          },
+          { name: "Two", entries: [{ kind: "repos-compat", dest: "working/repos" }] },
+        ],
+      }),
+    );
+    expect(m.groups).toHaveLength(2);
+    expect(count(m)).toBe(3);
+    expect(m.groups[0]!.entries[1]).toEqual({ kind: "link", src: "x/a", dest: ".config/x/a" });
+  });
+
+  test.each<[string, object[], string]>([
+    ["unknown kind", [{ kind: "hardlink", src: "a", dest: "a" }], `unknown kind "hardlink"`],
+    ["missing src", [{ kind: "link", dest: "a" }], "src: missing"],
+    ["src on dir", [{ kind: "dir", src: "a", dest: "a" }], "takes no src"],
+    ["absolute dest", [{ kind: "dir", dest: "/etc/x" }], "is absolute"],
+    ["escaping src", [{ kind: "link", src: "../x", dest: "a" }], "points outside"],
+    ["unknown field", [{ kind: "dir", dst: "a" }], `unknown field "dst"`],
+    [
+      "duplicate dest",
+      [
+        { kind: "dir", dest: "a" },
+        { kind: "dir", dest: "a" },
+      ],
+      "listed twice",
+    ],
+  ])("rejects %s", (_name, entries, want) => {
+    expect(() => parse(JSON.stringify({ groups: [{ name: "G", entries }] }))).toThrow(want);
+  });
+
+  test("rejects invalid JSON", () => {
+    expect(() => parse(`{"groups": [`)).toThrow(/^manifest: /);
+  });
+
+  // The real manifest must always load, and every src must exist.
+  test("the repo's manifest loads", () => {
+    const m = load(path.join(installerDir, "manifest.json"));
+    expect(count(m), "was the manifest truncated?").toBeGreaterThanOrEqual(40);
+    const repo = path.dirname(installerDir);
+    const missing = m.groups
+      .flatMap((g) => g.entries)
+      .filter((e) => e.src !== undefined && !existsSync(path.join(repo, e.src)))
+      .map((e) => `${e.dest}: src ${e.src}`);
+    expect(missing).toEqual([]);
+  });
+
+  // manifest.schema.json is for editors; it must offer the same kinds.
+  test("the schema lists the same kinds", () => {
+    const schema = JSON.parse(
+      readFileSync(path.join(installerDir, "manifest.schema.json"), "utf8"),
+    );
+    const consts = schema.$defs.entry.properties.kind.oneOf.map((k: { const: string }) => k.const);
+    expect(consts).toEqual(kinds);
+  });
+});

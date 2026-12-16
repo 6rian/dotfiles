@@ -1,0 +1,143 @@
+// Runs the install: builds the ordered list of sections (bootstrap steps,
+// the manifest's groups, post-install steps) and runs them, telling a
+// Reporter about progress. It has no UI code; the TUI and the plain
+// renderer are both Reporters.
+
+import type { Manifest } from "../manifest/manifest.js";
+import * as ops from "../ops/ops.js";
+import { Tally, type Result } from "../result/result.js";
+import type { Runner } from "../runner/runner.js";
+import * as steps from "../steps/steps.js";
+
+/** Everything a run needs. */
+export interface Config {
+  repo: string;
+  home: string;
+  stateHome: string;
+  dataHome: string;
+  dryRun?: boolean;
+  /** -o: replace copy-guarded files without asking. */
+  overwrite?: boolean;
+  /** --mac: install what the Brewfile lists that's missing. */
+  mac?: boolean;
+  /** --upgrade: with mac, also upgrade outdated entries. */
+  upgrade?: boolean;
+  manifest: Manifest;
+  runner: Runner;
+  decide?: ops.Decider;
+}
+
+/** One thing to put in place: a manifest entry or a step. */
+export interface Item {
+  label: string;
+  /** A failure here is reported and fails the run, but the items after it still run. */
+  keepGoing?: boolean;
+  run(signal: AbortSignal): Promise<Result[]>;
+}
+
+/** A titled list of items. */
+export interface Section {
+  name: string;
+  items: Item[];
+}
+
+/** Hears about progress, in order. */
+export interface Reporter {
+  start(section: number, item: number): void;
+  finish(section: number, item: number, results: Result[]): void;
+}
+
+/** The outcome of a run. */
+export interface Summary {
+  tally: Tally;
+  elapsedMs: number;
+  /** null, an AbortedError, or what failed. */
+  error: Error | null;
+}
+
+/** The run was cancelled (Ctrl-C) between steps. */
+export class AbortedError extends Error {
+  constructor() {
+    super("aborted");
+  }
+}
+
+/** Lists the sections a run of cfg will go through, in order. */
+export function plan(cfg: Config): Section[] {
+  const stepEnv: steps.Env = {
+    repo: cfg.repo,
+    home: cfg.home,
+    stateHome: cfg.stateHome,
+    dataHome: cfg.dataHome,
+    dryRun: cfg.dryRun,
+    upgrade: cfg.upgrade,
+    run: cfg.runner,
+  };
+  const step = (s: steps.Step, keepGoing = false): Item => ({
+    label: s.name,
+    keepGoing,
+    run: async (signal) => [await s.run(stepEnv, signal)],
+  });
+
+  const opsEnv: ops.Env = {
+    repo: cfg.repo,
+    home: cfg.home,
+    dryRun: cfg.dryRun,
+    overwrite: cfg.overwrite,
+    decide: cfg.decide,
+  };
+  const groups = cfg.manifest.groups.map((g): Section => ({
+    name: g.name,
+    items: g.entries.map((e) => ({ label: e.dest, run: () => ops.apply(opsEnv, e) })),
+  }));
+
+  return [
+    { name: "Bootstrap", items: [step(steps.submodules)] },
+    ...groups,
+    // Homebrew runs after the config files, so a cask that fails to download
+    // doesn't leave them unlinked, and before the nvim step, so a Neovim the
+    // Brewfile installs is there for it. Its failure doesn't stop the run.
+    ...(cfg.mac ? [{ name: "Homebrew", items: [step(steps.homebrew, true)] }] : []),
+    { name: "Post-install", items: [step(steps.themeVariant), step(steps.nvimPlugins)] },
+  ];
+}
+
+/**
+ * Goes through the plan in order and stops at the first failure, except
+ * after an item marked keepGoing; then summary.error is still set. Aborting
+ * signal stops it before the next item.
+ */
+export async function run(
+  sections: Section[],
+  rep: Reporter,
+  signal: AbortSignal,
+): Promise<Summary> {
+  const start = performance.now();
+  const sum: Summary = { tally: new Tally(), elapsedMs: 0, error: null };
+  const finish = (error?: Error) => {
+    if (error) sum.error = error;
+    sum.elapsedMs = performance.now() - start;
+    return sum;
+  };
+
+  for (const [si, section] of sections.entries()) {
+    for (const [ii, item] of section.items.entries()) {
+      if (signal.aborted) return finish(new AbortedError());
+      rep.start(si, ii);
+      const results = await item.run(signal);
+      rep.finish(si, ii, results);
+
+      let failedHere = false;
+      for (const r of results) {
+        sum.tally.add(r);
+        if (r.status === "failed") {
+          failedHere = true;
+          sum.error ??= new Error(`${r.name}: ${r.detail}`);
+        }
+      }
+      if (failedHere && signal.aborted) return finish(new AbortedError());
+      if (failedHere && !item.keepGoing) return finish();
+    }
+  }
+  return finish();
+}
