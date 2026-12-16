@@ -64,12 +64,12 @@ artifact, so no further additions are expected.
 
 ## Install
 
-`install.sh` builds and runs the installer in [`install/`](install/), a Go
+`install.sh` builds and runs the installer in [`installer/`](installer/), a Go
 app. Run it again after every pull: a run where everything is already in
 place changes nothing. It:
 
 1. initializes git submodules (the tmux plugins)
-2. puts everything in [`install/manifest.yaml`](install/manifest.yaml) in
+2. puts everything in [`installer/manifest.yaml`](installer/manifest.yaml) in
    place: symlinks, copies and directories under `$HOME`
 3. with `--mac`, installs what the Brewfile lists that's missing, with
    `brew bundle`. Outdated entries are only upgraded with `--upgrade`.
@@ -95,7 +95,7 @@ lists.
 | `--plain` | Print one line per result instead of the TUI. |
 | `-h`, `--help` | List the options. |
 
-**Building it.** `install.sh` rebuilds the binary (`install/bin/install`,
+**Building it.** `install.sh` rebuilds the binary (`installer/bin/installer`,
 not tracked) whenever the Go sources are newer, e.g. after a pull. It uses
 `go` (1.26 or newer) from `PATH`, or else `mise exec go@1.27`, which installs that Go on first
 use. With neither, it stops and says so.
@@ -128,7 +128,7 @@ run it in a terminal, or pass `-o`.
 
 ### Adding a config file
 
-Add an entry to `install/manifest.yaml` in the right group. `src` is
+Add an entry to `installer/manifest.yaml` in the right group. `src` is
 relative to the repo root and `dest` to `$HOME`:
 
 ```yaml
@@ -145,13 +145,13 @@ relative to the repo root and `dest` to `$HOME`:
 | `repos-compat` | Only `~/working/repos`: a symlink to a legacy `~/repos` if one exists, otherwise a real directory. |
 
 No rebuild is needed: the installer reads the manifest when it runs.
-`go test ./...` in `install/` checks the manifest and that every `src`
+`go test ./...` in `installer/` checks the manifest and that every `src`
 exists.
 
 ### Working on the installer
 
 ```sh
-cd install && go test ./...
+cd installer && go test ./...
 ```
 
 | Package | Does |
@@ -163,7 +163,7 @@ cd install && go test ./...
 | `internal/engine` | Runs everything in order and reports progress. |
 | `internal/ui/tui`, `internal/ui/plain` | The two outputs. |
 
-CI (`.github/workflows/install.yml`) runs `gofmt`, `go vet` and `go test` on
+CI (`.github/workflows/installer.yml`) runs `gofmt`, `go vet` and `go test` on
 Linux and macOS.
 
 ## Theme

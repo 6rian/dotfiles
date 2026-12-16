@@ -46,7 +46,7 @@ Rules for editing:
   trailing comments on those lines.
 - **Nothing after TPM may set `status-right`**, including `local.conf`, or
   continuum's autosave silently stops.
-- **A new part needs a manifest entry** in `install/manifest.yaml`'s tmux group
+- **A new part needs a manifest entry** in `installer/manifest.yaml`'s tmux group
   (`- { kind: link, src: tmux/X.conf, dest: .config/tmux/X.conf }`).
 - **`prefix r` doesn't unset anything.** After removing a setting, restart the
   server (or set it back by hand) to see the real result.

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Puts this repo in place by building and running the Go installer in
-# install/ (see README.md, "Install"). Works two ways:
+# installer/ (see README.md, "Install"). Works two ways:
 #   - Run directly on any host: git clone ... && ~/repos/dotfiles/install.sh
 #   - Called by Ansible's `dotfiles` role in the cyberdelia.lab repo, and at
 #     login by the NixOS desktop's dotfiles-bootstrap service.
@@ -14,8 +14,8 @@
 set -euo pipefail
 
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-APP_DIR="$REPO_DIR/install"
-BIN="$APP_DIR/bin/install"
+APP_DIR="$REPO_DIR/installer"
+BIN="$APP_DIR/bin/installer"
 MISE_GO=1.27 # what mise installs; go.mod needs 1.26+
 
 find_go() {
@@ -46,8 +46,8 @@ if needs_build; then
     echo "[error] building the installer needs Go 1.26+ or mise (https://mise.jdx.dev) -- install one, then re-run" >&2
     exit 1
   fi
-  echo "building the installer (install/) ..." >&2
-  if ! (cd "$APP_DIR" && "${GO[@]}" build -o bin/install .) >&2; then
+  echo "building the installer (installer/) ..." >&2
+  if ! (cd "$APP_DIR" && "${GO[@]}" build -o bin/installer .) >&2; then
     echo "[error] building the installer failed -- see the errors above" >&2
     exit 1
   fi

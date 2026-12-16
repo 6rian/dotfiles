@@ -6,5 +6,5 @@
 # order on each write.
 nvim/colors/xeno-*.lua
 
-# The installer binary, built by install.sh from install/
-install/bin/
+# The installer binary, built by install.sh from installer/
+installer/bin/
