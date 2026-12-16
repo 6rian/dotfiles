@@ -1,0 +1,101 @@
+{
+  "$schema": "./manifest.schema.json",
+  "groups": [
+    {
+      "name": "Shell & git",
+      "entries": [
+        { "kind": "link", "src": ".zshrc", "dest": ".zshrc" },
+        { "kind": "link", "src": ".gitconfig", "dest": ".gitconfig" },
+        { "kind": "link", "src": "starship.toml", "dest": ".config/starship.toml" }
+      ]
+    },
+    {
+      "name": "tmux",
+      "entries": [
+        { "kind": "link", "src": "tmux/.tmux.conf", "dest": ".tmux.conf" },
+        { "kind": "dir", "dest": ".config/tmux" },
+        { "kind": "link", "src": "tmux/plugins", "dest": ".config/tmux/plugins" },
+        { "kind": "link", "src": "tmux/options.conf", "dest": ".config/tmux/options.conf" },
+        { "kind": "link", "src": "tmux/clipboard.conf", "dest": ".config/tmux/clipboard.conf" },
+        { "kind": "link", "src": "tmux/bindings.conf", "dest": ".config/tmux/bindings.conf" },
+        { "kind": "link", "src": "tmux/popups.conf", "dest": ".config/tmux/popups.conf" },
+        { "kind": "link", "src": "tmux/plugins.conf", "dest": ".config/tmux/plugins.conf" },
+        { "kind": "link", "src": "tmux/theme.conf", "dest": ".config/tmux/theme.conf" },
+        { "kind": "link", "src": "tmux/theme-dark.conf", "dest": ".config/tmux/theme-dark.conf" },
+        { "kind": "link", "src": "tmux/theme-light.conf", "dest": ".config/tmux/theme-light.conf" },
+        { "kind": "link", "src": "tmux/apply-theme.sh", "dest": ".config/tmux/apply-theme.sh" },
+        {
+          "kind": "link",
+          "src": "tmux/after-plugins.conf",
+          "dest": ".config/tmux/after-plugins.conf"
+        }
+      ]
+    },
+    {
+      "name": "Neovim",
+      "entries": [{ "kind": "link", "src": "nvim", "dest": ".config/nvim" }]
+    },
+    {
+      "name": "Claude Code",
+      "entries": [
+        { "kind": "dir", "dest": ".claude" },
+        { "kind": "copy-guarded", "src": "claude/settings.json", "dest": ".claude/settings.json" },
+        {
+          "kind": "copy",
+          "src": "claude/statusline-command.sh",
+          "dest": ".claude/statusline-command.sh"
+        },
+        { "kind": "copy", "src": "claude/themes", "dest": ".claude/themes" },
+        {
+          "kind": "copy",
+          "src": "claude/skills/host-sync",
+          "dest": ".claude/skills/host-sync",
+          "skip": ["work"]
+        }
+      ]
+    },
+    {
+      "name": "Terminals",
+      "entries": [
+        { "kind": "link", "src": "ghostty", "dest": ".config/ghostty" },
+        { "kind": "link", "src": "kitty", "dest": ".config/kitty" }
+      ]
+    },
+    {
+      "name": "Dev tools",
+      "entries": [
+        { "kind": "link", "src": "tuicr", "dest": ".config/tuicr" },
+        { "kind": "link", "src": "workmux/config.yaml", "dest": ".config/workmux/config.yaml" },
+        { "kind": "dir", "dest": ".config/sesh" },
+        { "kind": "link", "src": "sesh/sesh.toml", "dest": ".config/sesh/sesh.toml" },
+        { "kind": "seed", "src": "sesh/local.toml.example", "dest": ".config/sesh/local.toml" }
+      ]
+    },
+    {
+      "name": "Desktop & theme",
+      "entries": [
+        {
+          "kind": "link",
+          "src": "karabiner/karabiner.json",
+          "dest": ".config/karabiner/karabiner.json"
+        },
+        { "kind": "link", "src": "sway/theme.conf", "dest": ".config/sway/config.d/theme.conf" },
+        { "kind": "link", "src": "waybar", "dest": ".config/waybar" },
+        { "kind": "link", "src": "mako", "dest": ".config/mako" },
+        { "kind": "link", "src": "fuzzel", "dest": ".config/fuzzel" },
+        { "kind": "link", "src": "theme/switch.sh", "dest": ".local/bin/theme-switch" }
+      ]
+    },
+    {
+      "name": "Working dirs",
+      "entries": [
+        { "kind": "dir", "dest": "working" },
+        { "kind": "link", "src": "working/README.md", "dest": "working/README.md" },
+        { "kind": "dir", "dest": "working/tmp" },
+        { "kind": "dir", "dest": "working/ai" },
+        { "kind": "repos-compat", "dest": "working/repos" },
+        { "kind": "dir", "dest": "working/daily-notes" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,40 @@
+# Tests the TypeScript installer (installer/) on every push and pull request
+# that touches it, on both platforms it runs on.
+name: installer
+
+on:
+  push:
+    paths: [installer/**, install.sh, .github/workflows/installer.yml]
+  pull_request:
+    paths: [installer/**, install.sh, .github/workflows/installer.yml]
+
+# Tests only read the repo.
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        working-directory: installer
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4 # the version in package.json's packageManager
+        with:
+          package_json_file: installer/package.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: installer/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run format:check
+      - run: pnpm run typecheck
+      - run: pnpm test
+      - name: install.sh builds and runs
+        working-directory: .
+        run: ./install.sh --help

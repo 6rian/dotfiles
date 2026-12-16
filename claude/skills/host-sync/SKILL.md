@@ -42,14 +42,14 @@ Then sort every host by how it's managed:
 | Shared by every Ansible host | the `dotfiles` and `ai` roles |
 | NixOS desktop | `infra/nix-desktop/modules/dev-tools.nix` or `desktop-environment.nix` (nixpkgs packages), `pkgs/default.nix` (tools not in nixpkgs), `home/brian.nix` (per-user config), `flake.lock` (versions) |
 | By hand (dotfiles only) | Nothing declarative. Give Brian the exact commands or a small script. |
-| Config files on any host | dotfiles, linked by `install.sh`'s `MANIFEST` |
+| Config files on any host | dotfiles, put in place by `install.sh` from `installer/manifest.json` |
 
 ## 3. Find where the thing already lives
 
 Search both repos for the package and its likely aliases. Ubuntu renames some: `bat` is `batcat` and `fd` is `fd-find`. nixpkgs uses different names for others: `dwt1-shell-color-scripts`, `nerd-fonts.*`.
 
 ```bash
-grep -rn -i '<name>' <cyberdelia.lab>/infra <dotfiles>/Brewfile <dotfiles>/install.sh <dotfiles>/.zshrc*
+grep -rn -i '<name>' <cyberdelia.lab>/infra <dotfiles>/Brewfile <dotfiles>/installer/manifest.json <dotfiles>/.zshrc*
 ```
 
 For each host, record:

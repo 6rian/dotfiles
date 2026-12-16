@@ -5,8 +5,8 @@
 #     cloned repo (infra/ansible/roles/base_mac/tasks/homebrew.yml) --
 #     edit here, then re-run that role's `homebrew` tagged task.
 #   - Unmanaged hosts (e.g. a work laptop that will never run this
-#     project's Ansible): run `brew bundle --file=Brewfile` by hand from
-#     this repo's root -- see this repo's own README.md.
+#     project's Ansible): `install.sh --mac` runs `brew bundle` against
+#     this file -- see this repo's own README.md.
 #
 # Additive only: `brew bundle` installs anything listed here that's
 # missing, but never removes anything installed that ISN'T listed (no

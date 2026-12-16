@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    // A build with type errors must not leave a dist/ newer than the sources:
+    // install.sh would then run it without rebuilding.
+    "noEmitOnError": true
+  },
+  "exclude": ["src/**/*.test.ts", "src/**/*.test.tsx", "src/**/testutil.ts"]
+}
