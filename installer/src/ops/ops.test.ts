@@ -30,10 +30,19 @@ describe("apply", () => {
     const [r] = await apply(f.env(), link);
     expect(r).toMatchObject({
       status: "failed",
-      detail: expect.stringMatching(/^~\/\.config\/karabiner is a symlink into this repo/),
+      detail: "~/.config/karabiner is a symlink into this repo, so this would write into the repo",
     });
+    expect(r!.lines![0]).toBe("fix: rm ~/.config/karabiner   then re-run install.sh");
     expect(readFileSync(path.join(f.repo, "karabiner/karabiner.json"), "utf8")).toBe("repo's");
     expect(symlinkTarget(path.join(f.repo, "karabiner/karabiner.json"))).toBeNull();
+  });
+
+  test("the fix quotes a path the shell would split", async () => {
+    const f = fixture();
+    f.repoFile("x/a", "A");
+    f.homeLink("My Stuff", path.join(f.repo, "x"));
+    const [r] = await apply(f.env(), { kind: "link", src: "x/a", dest: "My Stuff/a" });
+    expect(r!.lines![0]).toBe("fix: rm ~/'My Stuff'   then re-run install.sh");
   });
 
   test("a parent a dir entry heals first is fine, in a dry run too", async () => {

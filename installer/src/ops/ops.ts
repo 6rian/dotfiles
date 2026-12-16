@@ -54,12 +54,14 @@ export async function apply(env: Env, e: Entry): Promise<Result[]> {
   try {
     const via = repoLinkAbove(env, destPath(env, e.dest));
     if (via !== null) {
-      const rel = path.relative(env.home, via);
+      // The fix goes on its own lines: the TUI cuts a long detail off at the
+      // terminal's width, which would hide it.
+      const link = `~/${shellQuote(path.relative(env.home, via))}`;
       return [
-        failed(
-          e.dest,
-          `~/${rel} is a symlink into this repo (an older layout), so this would write into the repo -- remove that symlink, then re-run`,
-        ),
+        failed(e.dest, `${link} is a symlink into this repo, so this would write into the repo`, [
+          `fix: rm ${link}   then re-run install.sh`,
+          `(an older layout left that link; rm removes only the link, not the repo's files)`,
+        ]),
       ];
     }
     switch (e.kind) {
@@ -82,6 +84,11 @@ export async function apply(env: Env, e: Entry): Promise<Result[]> {
     if (err instanceof AbortedError) throw err;
     return [failed(e.dest, message(err))];
   }
+}
+
+/** Quotes p for a shell command only if it needs it. */
+function shellQuote(p: string): string {
+  return /^[\w./@%+=:,-]+$/.test(p) ? p : `'${p.replace(/'/g, `'\\''`)}'`;
 }
 
 export const srcPath = (env: Env, rel: string) => path.join(env.repo, rel);

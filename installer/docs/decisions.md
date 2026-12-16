@@ -154,9 +154,11 @@ If a directory above a dest is a symlink into the repo (for example
 `~/.config/karabiner -> <repo>/karabiner`, left by an older version of this
 repo), writing the dest would change the repo's own file: `link` would
 replace the repo's `karabiner.json` with a symlink to itself. Such an entry
-fails with "remove that symlink". Healing it automatically would need a `dir` entry
-for each such parent, which was left for later. A directory that an earlier
-`dir` entry heals in the same run doesn't count.
+fails, and its output gives the exact fix (`rm ~/.config/karabiner`, then
+re-run) on its own line, so the TUI doesn't cut it off. The owner chose
+stopping over repairing it automatically: that would need a `dir` entry for
+each such parent, and these links exist only on a few older hosts. A
+directory that an earlier `dir` entry heals in the same run doesn't count.
 
 ### `--work` and `"skip"` on entries
 

@@ -91,7 +91,8 @@ lists.
 
 An entry whose destination is under a symlink into this repo (say
 `~/.config/karabiner` left linked to the repo's `karabiner/`) fails instead
-of writing into the repo: remove that symlink and re-run.
+of writing into the repo. The output gives the fix, e.g.
+`rm ~/.config/karabiner`, which removes only the link; then re-run.
 
 If a manifest entry fails, the entries after it still run and the run
 fails at the end. A failed step (submodules, the theme, Neovim plugins)
