@@ -56,8 +56,8 @@ describe("options", () => {
   test("--help prints the usage", async () => {
     const { io, captured } = setup(["--help"]);
     expect(await main(io)).toBe(0);
-    expect(captured.stderr).toBe(usage);
-    expect(captured.stdout).toBe("");
+    expect(captured.stdout).toBe(usage);
+    expect(captured.stderr).toBe("");
   });
 
   test.each<[string, string[], string]>([
@@ -72,7 +72,7 @@ describe("options", () => {
 
   test("--mac off macOS fails", async () => {
     const { io, captured } = setup(["--mac"], { platform: "linux" });
-    expect(await main(io)).toBe(1);
+    expect(await main(io)).toBe(2);
     expect(captured.stderr).toBe("[error] --mac only works on macOS\n");
   });
 
@@ -151,6 +151,17 @@ describe("plain output", () => {
     expect(readFileSync(path.join(home, ".claude/settings.json"), "utf8")).toBe(
       `{\n  "model": "opus"\n}\n`,
     );
+  });
+
+  test("input closing at the Y/n prompt exits 130", async () => {
+    const stdin = Object.assign(Readable.from([]), { isTTY: true });
+    const { io, home, captured } = setup([], { stdin: stdin as unknown as IO["stdin"] });
+    write(path.join(home, ".claude/settings.json"), `{"model":"sonnet"}`);
+    expect(await main(io)).toBe(130);
+    expect(captured.stdout.trimEnd().split("\n").slice(-2)).toEqual([
+      "[error] aborted",
+      "changed=1 unchanged=0",
+    ]);
   });
 
   test("an aborted signal exits 130", async () => {

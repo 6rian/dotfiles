@@ -82,9 +82,16 @@ place changes nothing. It:
    (see [`nvim/README.md`](nvim/README.md), "Plugin updates")
 
 It also repairs what an older layout of this repo left behind: a symlink to
-a source that has moved is relinked, and a symlink where a real directory
-now belongs is replaced. It only touches the destinations the manifest
+a source that has moved is relinked, and a symlink into this repo where a
+real directory now belongs is replaced. A symlink to a directory of your
+own (a synced folder, another volume) is kept. A real file or directory
+where a symlink belongs is never deleted: it's moved aside to
+`<name>.bak-<date>-<time>`. It only touches the destinations the manifest
 lists.
+
+If a manifest entry fails, the entries after it still run and the run
+fails at the end. A failed step (submodules, the theme, Neovim plugins)
+stops the run.
 
 | Option | What it does |
 |---|---|
@@ -98,11 +105,11 @@ lists.
 
 **Building it.** `install.sh` runs `pnpm install` when `pnpm-lock.yaml`
 changes and rebuilds the app (`installer/dist/`, not tracked) whenever its
-sources are newer, e.g. after a pull. It uses `node` (22 or newer) from
+sources are newer, e.g. after a pull. It uses `node` (22.12 or newer) from
 `PATH`, or else `mise exec node@24`, which installs that Node on first use.
 It uses `pnpm` from `PATH`, or else Node's `corepack`, which fetches the
-pnpm version `package.json` pins. When it can't find what it needs, it stops
-and says so.
+pnpm version and checksum `package.json` pins. When it can't find what it
+needs, it stops and says so.
 
 **In a terminal** you get a TUI: each section fills in as it runs, listing
 only what changed, was skipped or failed. Things already in place are just
@@ -112,7 +119,8 @@ counted.
 `--plain`, it prints a `[status] destination (detail)` line per result,
 then `changed=N unchanged=M` as the last line. Ansible and the NixOS
 service read that last line. The exit status is 0 on success, 1 on any
-failure and 130 if you abort with Ctrl-C.
+failure, 2 for options it can't use, and 130 if you abort with Ctrl-C or
+input closes at a prompt.
 
 ### Local changes to Claude Code settings
 

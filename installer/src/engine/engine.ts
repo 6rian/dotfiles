@@ -5,7 +5,7 @@
 
 import type { Entry, HostKind, Manifest } from "../manifest/manifest.js";
 import * as ops from "../ops/ops.js";
-import { Tally, type Result } from "../result/result.js";
+import { AbortedError, failed, message, Tally, type Result } from "../result/result.js";
 import type { Runner } from "../runner/runner.js";
 import * as steps from "../steps/steps.js";
 
@@ -61,15 +61,7 @@ export interface Summary {
   error: Error | null;
 }
 
-/**
- * The run was cancelled (Ctrl-C or SIGTERM), between items or while a
- * prompt was open.
- */
-export class AbortedError extends Error {
-  constructor() {
-    super("aborted");
-  }
-}
+export { AbortedError } from "../result/result.js";
 
 /** How a skipped entry explains itself. */
 const hostLabel: Record<HostKind, string> = { work: "work machine" };
@@ -108,7 +100,9 @@ export function plan(cfg: Config): Section[] {
           { name: e.dest, status: "skipped", detail: hostLabel[skipOn] },
         ]
       : () => ops.apply(opsEnv, e);
-    return { label: e.dest, run };
+    // Entries don't depend on each other, so one that fails (a settings
+    // file with local changes under Ansible, say) doesn't stop the rest.
+    return { label: e.dest, keepGoing: true, run };
   };
   const groups = cfg.manifest.groups.map((g): Section => ({
     name: g.name,
@@ -128,8 +122,8 @@ export function plan(cfg: Config): Section[] {
 
 /**
  * Goes through the plan in order and stops at the first failure, except
- * after an item marked keepGoing; then summary.error is still set. Aborting
- * signal stops it before the next item.
+ * after an item marked keepGoing (every manifest entry, and Homebrew); then
+ * summary.error is still set. Aborting signal stops it before the next item.
  */
 export async function run(
   sections: Section[],
@@ -148,7 +142,19 @@ export async function run(
     for (const [ii, item] of section.items.entries()) {
       if (signal.aborted) return finish(new AbortedError());
       rep.start(si, ii);
-      const results = await item.run(signal);
+      let results: Result[];
+      try {
+        results = await item.run(signal);
+      } catch (err) {
+        // A step that throws (a filesystem error, say) is a failed result
+        // like any other, so the summary line is still printed. An
+        // AbortedError (a prompt closed or cancelled) ends the run.
+        if (err instanceof AbortedError) {
+          rep.finish(si, ii, [failed(item.label, "aborted")]);
+          return finish(err);
+        }
+        results = [failed(item.label, message(err))];
+      }
       rep.finish(si, ii, results);
 
       let failedHere = false;

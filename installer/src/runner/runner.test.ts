@@ -1,4 +1,4 @@
-import { chmodSync, realpathSync } from "node:fs";
+import { chmodSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test, vi } from "vitest";
 import { tempDir, write } from "../testutil.js";
@@ -43,6 +43,44 @@ describe("ExecRunner.run", () => {
     controller.abort();
     expect((await pending).ok).toBe(false);
     expect(Date.now() - started).toBeLessThan(5000);
+  });
+
+  test("an already aborted signal starts nothing", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    expect(await runner.run(".", "sh", ["-c", "exit 0"], controller.signal)).toEqual({
+      out: "aborted",
+      ok: false,
+    });
+  });
+
+  test("detached, an abort also kills what the command started", async () => {
+    const pidFile = path.join(tempDir(), "pid");
+    const controller = new AbortController();
+    const pending = new ExecRunner(true).run(
+      ".",
+      "sh",
+      ["-c", `sleep 30 & echo $! > ${pidFile}; wait`],
+      controller.signal,
+    );
+    await vi.waitFor(() => readFileSync(pidFile, "utf8").trim() || Promise.reject());
+    const grandchild = Number(readFileSync(pidFile, "utf8"));
+    controller.abort();
+    expect((await pending).ok).toBe(false);
+    await vi.waitFor(() => expect(() => process.kill(grandchild, 0)).toThrow());
+  });
+
+  test("a command that ignores SIGTERM is killed after the grace period", async () => {
+    const controller = new AbortController();
+    const pending = new ExecRunner(true, 100).run(
+      ".",
+      "sh",
+      ["-c", "trap '' TERM; echo ready; sleep 30"],
+      controller.signal,
+    );
+    await new Promise((r) => setTimeout(r, 100)); // let the trap be set
+    controller.abort();
+    expect((await pending).ok).toBe(false);
   });
 
   // In its own session, a command can't prompt on the terminal: its process

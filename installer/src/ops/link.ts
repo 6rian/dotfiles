@@ -1,10 +1,20 @@
-import { rmSync, symlinkSync, unlinkSync } from "node:fs";
+import { symlinkSync, unlinkSync } from "node:fs";
 import { failed, ok, type Result } from "../result/result.js";
-import { act, destPath, ensureParent, exists, srcPath, symlinkTarget, type Env } from "./ops.js";
+import {
+  act,
+  backUp,
+  destPath,
+  ensureParent,
+  exists,
+  srcPath,
+  symlinkTarget,
+  type Env,
+} from "./ops.js";
 
 /**
  * Makes dest a symlink to src. A symlink pointing anywhere else is
- * relinked; a real file or directory in the way is replaced.
+ * relinked; a real file or directory in the way is moved aside to
+ * dest.bak-<time>, never deleted.
  */
 export function link(env: Env, src: string, dest: string): Result {
   const s = srcPath(env, src);
@@ -23,11 +33,9 @@ export function link(env: Env, src: string, dest: string): Result {
   }
 
   if (exists(d)) {
-    act(env, () => {
-      rmSync(d, { recursive: true, force: true });
-      symlinkSync(s, d);
-    });
-    return { name: dest, status: "replaced", detail: "a real file or directory was in the way" };
+    const backup = backUp(env, d);
+    act(env, () => symlinkSync(s, d));
+    return { name: dest, status: "replaced", detail: `what was there is now ${backup}` };
   }
 
   act(env, () => symlinkSync(s, d));

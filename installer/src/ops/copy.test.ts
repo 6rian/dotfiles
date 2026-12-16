@@ -1,4 +1,5 @@
 import {
+  mkdirSync,
   chmodSync,
   readdirSync,
   readFileSync,
@@ -68,6 +69,16 @@ describe("copy a file", () => {
   });
 });
 
+test("an update keeps a stricter mode on the live file", () => {
+  const f = fixture();
+  f.repoFile("settings.json", "new");
+  chmodSync(path.join(f.repo, "settings.json"), 0o644);
+  f.homeFile("settings.json", "old");
+  chmodSync(path.join(f.home, "settings.json"), 0o600);
+  expect(copy(f.env(), "settings.json", "settings.json")[0]!.status).toBe("updated");
+  expect(statSync(path.join(f.home, "settings.json")).mode & 0o777).toBe(0o600);
+});
+
 describe("copy a directory", () => {
   test("file by file, leaving unmanaged files alone", () => {
     const f = fixture();
@@ -83,6 +94,19 @@ describe("copy a directory", () => {
       ".claude/themes/a.json:ok .claude/themes/sub/b.json:ok",
     );
     expect(f.read(".claude/themes/mine.json")).toBe("unmanaged");
+  });
+
+  test("copies into a symlink to a directory of the user's own", () => {
+    const f = fixture();
+    f.repoFile("themes/a.json", "a");
+    const theirs = path.join(f.home, "../synced/themes");
+    mkdirSync(theirs, { recursive: true });
+    f.homeLink(".claude/themes", theirs);
+    expect(statuses(copy(f.env(), "themes", ".claude/themes"))).toBe(
+      ".claude/themes/a.json:created",
+    );
+    expect(f.linkTarget(".claude/themes")).toBe(theirs);
+    expect(readFileSync(path.join(theirs, "a.json"), "utf8")).toBe("a");
   });
 
   test("in name order, depth first", () => {

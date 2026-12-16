@@ -27,27 +27,55 @@ export interface Runner {
  * prompt on /dev/tty (sudo, an ssh passphrase) fails instead of writing over
  * the TUI and waiting for input that never comes.
  *
- * An abort kills only the command itself, not anything it started.
+ * An abort sends SIGTERM, then SIGKILL if the command is still running
+ * after killAfterMs, and resolves once it has exited. Detached, that's the
+ * command's whole process group, so what it started (brew's downloads,
+ * lazy.nvim's git processes) stops too. Without detach the command shares
+ * our process group, which a terminal's Ctrl-C already reaches.
  */
 export class ExecRunner implements Runner {
-  constructor(private readonly detach = false) {}
+  constructor(
+    private readonly detach = false,
+    private readonly killAfterMs = 5000,
+  ) {}
 
   run(dir: string, cmd: string, args: string[], signal?: AbortSignal): Promise<Output> {
     return new Promise((resolve) => {
+      if (signal?.aborted) return resolve({ out: "aborted", ok: false });
       let out = "";
       const child = spawn(cmd, args, {
         cwd: dir,
         stdio: ["ignore", "pipe", "pipe"],
-        detached: this.detach, // setsid() on unix
-        signal,
+        detached: this.detach, // setsid() on unix: the child leads its own group
       });
       child.stdout.on("data", (chunk) => (out += chunk));
       child.stderr.on("data", (chunk) => (out += chunk));
-      // "error" covers a missing command and an abort; "close" may follow it.
+
+      let timer: NodeJS.Timeout | undefined;
+      const kill = (sig: NodeJS.Signals) => {
+        try {
+          // A negative pid signals the whole group the detached child leads.
+          if (this.detach && child.pid) process.kill(-child.pid, sig);
+          else child.kill(sig);
+        } catch {
+          // already gone
+        }
+      };
+      const onAbort = () => {
+        kill("SIGTERM");
+        timer = setTimeout(() => kill("SIGKILL"), this.killAfterMs);
+        timer.unref();
+      };
+      signal?.addEventListener("abort", onAbort, { once: true });
+
+      // "error" covers a command that can't be started; "close" may follow it.
       let done = false;
       const finish = (result: Output) => {
-        if (!done) resolve(result);
+        if (done) return;
         done = true;
+        clearTimeout(timer);
+        signal?.removeEventListener("abort", onAbort);
+        resolve(result);
       };
       child.on("error", (err) => finish({ out: out + err.message, ok: false }));
       child.on("close", (code) => finish({ out, ok: code === 0 }));

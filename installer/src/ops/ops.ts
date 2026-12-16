@@ -8,11 +8,11 @@
 //
 // In a dry run, ops report what they would do and change nothing.
 
-import { lstatSync, mkdirSync, readlinkSync, statSync } from "node:fs";
+import { lstatSync, mkdirSync, readlinkSync, realpathSync, renameSync, statSync } from "node:fs";
 import path from "node:path";
 import type { Change } from "../jsonmerge/jsonmerge.js";
 import type { Entry } from "../manifest/manifest.js";
-import { failed, message, type Result } from "../result/result.js";
+import { AbortedError, failed, message, type Result } from "../result/result.js";
 import { copy } from "./copy.js";
 import { copyGuarded } from "./guarded.js";
 import { link } from "./link.js";
@@ -41,7 +41,8 @@ export interface Env {
 
 /**
  * Puts one entry in place. Most kinds give one result; a copy of a directory
- * gives one per file (plus one if a stale symlink was removed).
+ * gives one per file (plus one if a stale symlink was removed). It rejects
+ * only with AbortedError.
  */
 export async function apply(env: Env, e: Entry): Promise<Result[]> {
   try {
@@ -60,8 +61,9 @@ export async function apply(env: Env, e: Entry): Promise<Result[]> {
         return [reposCompat(env, e.dest)];
     }
   } catch (err) {
-    // Anything an op throws (a filesystem error, or AbortedError from the
-    // decider) becomes a failed result; apply itself never rejects.
+    // Anything an op throws (a filesystem error) becomes a failed result,
+    // except an AbortedError from the decider, which ends the run.
+    if (err instanceof AbortedError) throw err;
     return [failed(e.dest, message(err))];
   }
 }
@@ -93,4 +95,35 @@ export function exists(file: string): boolean {
 /** Whether file is a directory, or a symlink to one. */
 export function isDir(file: string): boolean {
   return statSync(file, { throwIfNoEntry: false })?.isDirectory() ?? false;
+}
+
+/**
+ * Whether the symlink at file, pointing at target, was left by this repo's
+ * older layout (it points into the repo) or points nowhere. Only those are
+ * safe to replace: a symlink to a directory of the user's own (a synced
+ * folder, another volume) is their setup, not ours.
+ */
+export function isStaleLink(env: Env, file: string, target: string): boolean {
+  const resolved = path.resolve(path.dirname(file), target);
+  if (!exists(resolved)) return true;
+  const real = realpathSync(resolved);
+  const repo = realpathSync(env.repo);
+  return real === repo || real.startsWith(repo + path.sep);
+}
+
+/**
+ * Moves what's at file aside to file.bak-<time>, so nothing in the way is
+ * ever deleted. Returns the backup's name. A dry run moves nothing but
+ * still names it.
+ */
+export function backUp(env: Env, file: string, now = new Date()): string {
+  // Local time, e.g. 20261215-222504, so it matches the clock you read.
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const stamp =
+    `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-` +
+    `${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+  const backup = `${file}.bak-${stamp}`;
+  if (exists(backup)) throw new Error(`${path.basename(backup)} already exists`);
+  act(env, () => renameSync(file, backup));
+  return path.basename(backup);
 }

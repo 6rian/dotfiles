@@ -119,7 +119,7 @@ test("--work skips the entries marked for it", async () => {
   expect(existsSync(path.join(cfg.home, ".claude/themes/t.json"))).toBe(true);
 });
 
-test("stops at the first failure", async () => {
+test("a failed entry fails the run, but the entries after it still run", async () => {
   const cfg = setup();
   await run(plan(cfg), recorder(), signal());
   writeFileSync(path.join(cfg.home, ".claude/settings.json"), `{"model":"sonnet"}`);
@@ -128,8 +128,51 @@ test("stops at the first failure", async () => {
   const rec = recorder();
   const sum = await run(plan(cfg), rec, signal()); // no decide: like Ansible
   expect(sum.error?.message).toContain(".claude/settings.json");
+  expect(rec.lines).toContain("error .claude/settings.json");
+  expect(rec.lines).toContain("seeded working/local");
+  expect(rec.lines.at(-1)).toBe("skip nvim plugins");
+});
+
+test("a failed step stops the run", async () => {
+  const cfg = setup();
+  cfg.runner.handlers[`git -C ${cfg.repo} submodule status`] = fail("not a git repo");
+  const rec = recorder();
+  const sum = await run(plan(cfg), rec, signal());
+  expect(sum.error?.message).toContain("git submodules");
+  expect(rec.lines).toEqual(["error git submodules"]);
+});
+
+test("an item that throws is a failed result, not a crash", async () => {
+  const rec = recorder();
+  const item = (label: string, fn: () => Promise<Result[]>) => ({ label, run: fn });
+  const sum = await run(
+    [
+      {
+        name: "S",
+        items: [
+          item("boom", () => Promise.reject(new Error("EACCES"))),
+          item("after", async () => [{ name: "after", status: "ok" }]),
+        ],
+      },
+    ],
+    rec,
+    signal(),
+  );
+  expect(rec.lines).toEqual(["error boom"]);
+  expect(sum.error?.message).toBe("boom: EACCES");
+  expect(sum.tally.failed).toBe(1);
+});
+
+test("a prompt that ends with AbortedError aborts the run", async () => {
+  const cfg = setup();
+  await run(plan(cfg), recorder(), signal());
+  writeFileSync(path.join(cfg.home, ".claude/settings.json"), `{"model":"sonnet"}`);
+  cfg.decide = () => Promise.reject(new AbortedError()); // e.g. stdin closed
+
+  const rec = recorder();
+  const sum = await run(plan(cfg), rec, signal());
+  expect(sum.error).toBeInstanceOf(AbortedError);
   expect(rec.lines.at(-1)).toBe("error .claude/settings.json");
-  expect(existsSync(path.join(cfg.home, "working/local")), "later entries ran").toBe(false);
 });
 
 test("an aborted signal stops the run", async () => {

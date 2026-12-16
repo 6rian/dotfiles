@@ -11,7 +11,16 @@ import {
 } from "node:fs";
 import path from "node:path";
 import { failed, message, ok, type Result, type Status } from "../result/result.js";
-import { act, destPath, ensureParent, exists, srcPath, symlinkTarget, type Env } from "./ops.js";
+import {
+  act,
+  destPath,
+  ensureParent,
+  exists,
+  isStaleLink,
+  srcPath,
+  symlinkTarget,
+  type Env,
+} from "./ops.js";
 
 /**
  * Copies src to dest, one way. This is for files an app rewrites in place:
@@ -32,7 +41,9 @@ export function copy(env: Env, src: string, dest: string): Result[] {
 /**
  * Copies a directory's files. A dest that's still a symlink from the old
  * `link` layout points back into this repo, so copying into it would write
- * into the working tree: it's replaced with a real directory first.
+ * into the working tree: it's replaced with a real directory first. A
+ * symlink to a directory outside the repo is the user's own; files are
+ * copied into it.
  */
 function copyDir(env: Env, src: string, dest: string): Result[] {
   const out: Result[] = [];
@@ -40,7 +51,7 @@ function copyDir(env: Env, src: string, dest: string): Result[] {
   let fresh = !exists(d); // in a dry run, nothing inside exists yet either
 
   const current = symlinkTarget(d);
-  if (current !== null) {
+  if (current !== null && isStaleLink(env, d, current)) {
     act(env, () => unlinkSync(d));
     // Treat dest as empty from here on. In a dry run the symlink is still
     // there, and looking through it would compare the repo with itself.
@@ -91,12 +102,16 @@ export function copyFile(env: Env, src: string, dest: string, assumeMissing = fa
 
     let status: Status = "created";
     let detail = "copied";
+    let finalMode = mode;
     if (!assumeMissing && exists(d)) {
       if (readFileSync(d).equals(data)) return ok(dest);
       status = "updated";
       detail = "replaced with the repo's version";
+      // Never loosen a file the user locked down (a 0600 settings.json
+      // stays 0600), whatever the repo's copy has.
+      finalMode = mode & statSync(d).mode;
     }
-    act(env, () => replaceFile(d, data, mode));
+    act(env, () => replaceFile(d, data, finalMode));
     return { name: dest, status, detail };
   } catch (err) {
     return failed(dest, message(err));
@@ -115,7 +130,10 @@ export function replaceFile(file: string, data: string | Buffer, mode: number): 
     `.${path.basename(file)}.${randomBytes(4).toString("hex")}`,
   );
   try {
-    writeFileSync(tmp, data, { flag: "wx" }); // wx: fail if something is already at tmp
+    // wx: fail if something is already at tmp. Created with mode (less the
+    // umask), so it's never more readable than it ends up; chmod then sets
+    // the exact bits.
+    writeFileSync(tmp, data, { flag: "wx", mode });
     chmodSync(tmp, mode);
     renameSync(tmp, file);
   } catch (err) {

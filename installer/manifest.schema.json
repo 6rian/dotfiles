@@ -26,7 +26,11 @@
     }
   },
   "$defs": {
-    "path": { "type": "string", "minLength": 1, "pattern": "^(?!/)(?!\\.\\.(/|$))" },
+    "path": {
+      "type": "string",
+      "description": "A plain relative path: no leading /, and no empty, . or .. parts.",
+      "pattern": "^(?!/)(?!.*(^|/)\\.{1,2}(/|$))(?!.*//)[^/].*(?<!/)$"
+    },
     "entry": {
       "type": "object",
       "additionalProperties": false,
@@ -36,11 +40,11 @@
           "oneOf": [
             {
               "const": "link",
-              "description": "Symlink dest -> src. A wrong symlink is relinked; a real file or directory in the way is replaced."
+              "description": "Symlink dest -> src. A wrong symlink is relinked; a real file or directory in the way is moved aside to dest.bak-<time>."
             },
             {
               "const": "dir",
-              "description": "A real directory (not a symlink), for places that mix managed and unmanaged files. A symlink left from an older layout is replaced with a real directory."
+              "description": "A real directory (not a symlink), for places that mix managed and unmanaged files. A symlink into the repo, left from an older layout, is replaced with a real directory; a symlink to a directory elsewhere is kept."
             },
             {
               "const": "copy",

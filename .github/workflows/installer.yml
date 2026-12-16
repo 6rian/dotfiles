@@ -8,6 +8,10 @@ on:
   pull_request:
     paths: [installer/**, install.sh, .github/workflows/installer.yml]
 
+# Tests only read the repo.
+permissions:
+  contents: read
+
 jobs:
   test:
     strategy:

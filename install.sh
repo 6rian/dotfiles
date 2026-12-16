@@ -19,7 +19,7 @@ set -euo pipefail
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 APP_DIR="$REPO_DIR/installer"
 ENTRY="$APP_DIR/dist/main.js"
-NODE_MIN=22   # installer/package.json's engines.node
+NODE_MIN=22.12 # installer/package.json's engines.node
 MISE_NODE=24  # what mise installs
 export COREPACK_ENABLE_DOWNLOAD_PROMPT=0 # corepack may download pnpm; don't ask
 
@@ -37,8 +37,10 @@ find_mise() {
 }
 
 find_node() {
+  # Compares major.minor numerically: 22.9 is older than 22.12.
   if command -v node >/dev/null 2>&1 &&
-    [ "$(node -p 'process.versions.node.split(".")[0]')" -ge "$NODE_MIN" ]; then
+    [ "$(node -p "const [a, b] = process.versions.node.split('.').map(Number);
+      const [x, y] = '$NODE_MIN'.split('.').map(Number); a > x || (a === x && b >= y)")" = true ]; then
     NODE=(node)
   elif find_mise; then
     NODE=("$MISE" exec "node@$MISE_NODE" -- node)

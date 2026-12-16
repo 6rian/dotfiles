@@ -32,7 +32,12 @@ describe("manifest", () => {
     ["missing src", [{ kind: "link", dest: "a" }], "src: missing"],
     ["src on dir", [{ kind: "dir", src: "a", dest: "a" }], "takes no src"],
     ["absolute dest", [{ kind: "dir", dest: "/etc/x" }], "is absolute"],
-    ["escaping src", [{ kind: "link", src: "../x", dest: "a" }], "points outside"],
+    ["escaping src", [{ kind: "link", src: "../x", dest: "a" }], 'may not contain ".."'],
+    ["dest that is $HOME", [{ kind: "link", src: "x", dest: "." }], 'empty or "." part'],
+    ["dest that resolves to $HOME", [{ kind: "link", src: "x", dest: "a/.." }], "contain"],
+    ["src that is the repo", [{ kind: "link", src: "./", dest: "a" }], 'empty or "." part'],
+    ["dest with a trailing slash", [{ kind: "dir", dest: "a/" }], 'empty or "." part'],
+    ["dest spelled with ./", [{ kind: "dir", dest: "./a" }], 'empty or "." part'],
     ["unknown field", [{ kind: "dir", dst: "a" }], `unknown field "dst"`],
     [
       "duplicate dest",

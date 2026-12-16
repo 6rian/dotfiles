@@ -78,7 +78,7 @@ export async function main(io: IO): Promise<number> {
   }
   const opts = args.values;
   if (opts.help) {
-    io.stderr.write(usage);
+    io.stdout.write(usage);
     return 0;
   }
   if (args.positionals.length > 0) {
@@ -91,7 +91,7 @@ export async function main(io: IO): Promise<number> {
   }
   if (opts.mac && io.platform !== "darwin") {
     error("[error] --mac only works on macOS");
-    return 1;
+    return 2;
   }
 
   let cfg: engine.Config;

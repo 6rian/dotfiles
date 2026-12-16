@@ -6,7 +6,7 @@ export type Status =
   | "ok" // already right; nothing done
   | "created" // made from nothing
   | "relinked" // a symlink pointed somewhere else; fixed
-  | "replaced" // a real file or directory was in the way; replaced
+  | "replaced" // a real file or directory was in the way; moved aside
   | "migrated" // a symlink from the old layout became a copy
   | "seeded" // a per-machine file was created from its template
   | "updated" // existing content was brought in line with the repo
@@ -81,4 +81,15 @@ export class Tally {
 /** The message of a caught value, for a result's detail. */
 export function message(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
+}
+
+/**
+ * The run was cancelled: Ctrl-C or SIGTERM, between items or while a
+ * prompt was open, or the prompt's input closed. Ops let it through instead
+ * of turning it into a failed result, so the run exits 130.
+ */
+export class AbortedError extends Error {
+  constructor() {
+    super("aborted");
+  }
 }

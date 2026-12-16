@@ -127,16 +127,21 @@ function checkSkip(value: unknown, where: string): HostKind[] {
 
 /**
  * Rejects empty, absolute and escaping paths, so an entry can only ever
- * touch something under the repo or $HOME.
+ * touch something under the repo or $HOME, and never the root itself.
+ * Paths must be in plain form, so each dest has one spelling and the
+ * duplicate check can compare strings.
  */
 function checkRel(p: unknown, where: string): string {
   if (typeof p !== "string" || p === "") throw new Error(`${where}: missing`);
   if (path.isAbsolute(p)) {
     throw new Error(`${where}: ${p} is absolute; give it relative to the repo or $HOME`);
   }
-  const clean = path.normalize(p);
-  if (clean === ".." || clean.startsWith("../")) {
-    throw new Error(`${where}: ${p} points outside its root`);
+  const parts = p.split("/");
+  // "x/.." normalizes to "." (the root itself), so any ".." is refused, not
+  // only a leading one.
+  if (parts.includes("..")) throw new Error(`${where}: ${p} may not contain ".."`);
+  if (parts.some((s) => s === "" || s === ".")) {
+    throw new Error(`${where}: ${p} has an empty or "." part; write it as a plain path`);
   }
   return p;
 }

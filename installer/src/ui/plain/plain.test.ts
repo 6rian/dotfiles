@@ -31,7 +31,7 @@ test("output matches the golden file", async () => {
     {
       name: ".config/nvim",
       status: "replaced",
-      detail: "a real file or directory was in the way",
+      detail: "what was there is now nvim.bak-20261215-222504",
     },
     {
       name: ".claude/settings.json",
