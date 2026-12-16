@@ -19,15 +19,18 @@ jobs:
         working-directory: installer
     steps:
       - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4 # the version in package.json's packageManager
+        with:
+          package_json_file: installer/package.json
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: npm
-          cache-dependency-path: installer/package-lock.json
-      - run: npm ci
-      - run: npm run format:check
-      - run: npm run typecheck
-      - run: npm test
+          cache: pnpm
+          cache-dependency-path: installer/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run format:check
+      - run: pnpm run typecheck
+      - run: pnpm test
       - name: install.sh builds and runs
         working-directory: .
         run: ./install.sh --help

@@ -10,7 +10,8 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "format": "prettier --write .",
-    "format:check": "prettier --check ."
+    "format:check": "prettier --check .",
+    "coverage": "vitest run --coverage"
   },
   "dependencies": {
     "ink": "^8.0.0",
@@ -19,8 +20,10 @@
   "devDependencies": {
     "@types/node": "^22.20.8",
     "@types/react": "^19.3.4",
+    "@vitest/coverage-v8": "^5.1.2",
     "prettier": "^3.10.3",
     "typescript": "^7.0.2",
     "vitest": "^5.1.2"
-  }
+  },
+  "packageManager": "pnpm@12.18.0"
 }

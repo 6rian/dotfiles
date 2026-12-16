@@ -76,12 +76,11 @@ export const homebrew: Step = {
  * Finds brew on PATH or at its default prefixes (Ansible and fresh shells
  * may not have it on PATH).
  */
-function findBrew(env: Env): string | null {
-  return (
-    env.run.lookPath("brew") ??
-    ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"].find((p) => existsSync(p)) ??
-    null
-  );
+export function findBrew(
+  env: Env,
+  prefixes = ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"],
+): string | null {
+  return env.run.lookPath("brew") ?? prefixes.find((p) => existsSync(p)) ?? null;
 }
 
 /**

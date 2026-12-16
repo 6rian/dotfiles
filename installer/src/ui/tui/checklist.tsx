@@ -64,7 +64,7 @@ export function ChecklistView({ list, width }: { list: Checklist; width: number 
           ~/{list.dest}
         </Text>
       </Text>
-      <Text color={c.dim}>
+      <Text color={c.dim} wrap="truncate-end">
         {`  ${list.changes.length} local changes not in the repo · ${list.keptCount()} kept · the rest revert to the repo's version`}
       </Text>
       <Text> </Text>

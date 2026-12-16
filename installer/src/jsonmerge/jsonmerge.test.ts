@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { compact, equal, parse } from "../jsonv/jsonv.js";
-import { apply, diff, same, summary, type Change } from "./jsonmerge.js";
+import { apply, diff, pathString, same, sign, summary, type Change } from "./jsonmerge.js";
 
 const repoJSON = `{"model":"opus","theme":"x","permissions":{"allow":["a"],"deny":["d1","d2"]},"hooks":{"Stop":[{"x":1}]},"gone":1}`;
 const localJSON = `{"theme":"x","model":"sonnet","enabledPlugins":{"p1@m":true,"p2@m":true},"permissions":{"deny":["d2","d1"],"allow":["a","work"]},"hooks":{"Stop":[{"x":2}]},"newlist":["q"],"emptyobj":{}}`;
@@ -65,4 +65,74 @@ describe("apply", () => {
     const repo = parse(`{"l":["a"]}`);
     expect(compact(apply(repo, diff(repo, parse(`{"l":[]}`))))).toBe(`{"l":[]}`);
   });
+});
+
+describe("one change", () => {
+  const all: Change[] = [
+    { kind: "added", path: ["a", "b"], local: true },
+    { kind: "changed", path: ["m"], repo: "x", local: "y" },
+    { kind: "removed", path: ["r"], repo: parse("1") },
+    { kind: "list-added", path: ["l"], local: "e" },
+    { kind: "list-removed", path: ["l"], repo: "e" },
+  ];
+
+  test("sign", () => {
+    expect(all.map(sign)).toEqual(["+", "~", "-", "+", "-"]);
+  });
+
+  test("pathString joins with dots, keeping dots inside keys", () => {
+    expect(pathString(all[0]!)).toBe("a.b");
+    expect(pathString({ kind: "added", path: ["enabledPlugins", "x@m.y"], local: true })).toBe(
+      "enabledPlugins.x@m.y",
+    );
+  });
+});
+
+describe("apply, edge cases", () => {
+  test("creates the objects on a kept change's path", () => {
+    const repo = parse(`{}`);
+    const local = parse(`{"a":{"b":{"c":1}}}`);
+    expect(compact(apply(repo, diff(repo, local)))).toBe(`{"a":{"b":{"c":1}}}`);
+  });
+
+  test("replaces a value that isn't an object on the way", () => {
+    const repo = parse(`{"a":"str"}`);
+    const kept: Change[] = [{ kind: "added", path: ["a", "b"], local: parse("true") }];
+    expect(compact(apply(repo, kept))).toBe(`{"a":{"b":true}}`);
+  });
+
+  test("a list entry kept twice is added once", () => {
+    const repo = parse(`{"l":["a"]}`);
+    const c: Change = { kind: "list-added", path: ["l"], local: "b" };
+    expect(compact(apply(repo, [c, c]))).toBe(`{"l":["a","b"]}`);
+  });
+
+  test("a list entry added where there's no list yet makes one", () => {
+    const repo = parse(`{}`);
+    expect(compact(apply(repo, [{ kind: "list-added", path: ["l"], local: "x" }]))).toBe(
+      `{"l":["x"]}`,
+    );
+  });
+
+  test("removing a key that's already gone does nothing", () => {
+    const repo = parse(`{"a":1}`);
+    expect(compact(apply(repo, [{ kind: "removed", path: ["x", "y"], repo: null }]))).toBe(
+      `{"a":1}`,
+    );
+  });
+
+  test("a changed top-level value replaces the whole document", () => {
+    expect(compact(apply(parse(`[1]`), diff(parse(`[1]`), parse(`{"a":1}`))))).toBe(`{"a":1}`);
+  });
+});
+
+test("lists of objects compare as one value, in order", () => {
+  const repo = parse(`{"h":[{"a":1},{"b":2}]}`);
+  expect(diff(repo, parse(`{"h":[{"b":2},{"a":1}]}`)).map((c) => c.kind)).toEqual(["changed"]);
+  expect(diff(repo, parse(`{"h":[{"a":1.0},{"b":2}]}`))).toEqual([]);
+});
+
+test("same", () => {
+  expect(same(parse(`{"a":[1,2]}`), parse(`{"a":[2,1]}`))).toBe(true);
+  expect(same(parse(`{"a":1}`), parse(`{"a":2}`))).toBe(false);
 });

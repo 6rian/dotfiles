@@ -2,3 +2,5 @@ dist/
 bin/
 
 src/ui/plain/testdata/
+pnpm-lock.yaml
+coverage/

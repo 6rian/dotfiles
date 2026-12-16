@@ -170,3 +170,117 @@ test("a Homebrew failure keeps going", async () => {
     rec.lines.indexOf("error homebrew (Brewfile)"),
   );
 });
+
+describe("run, with hand-made sections", () => {
+  const item = (label: string, results: Result[], keepGoing = false) => ({
+    label,
+    keepGoing,
+    run: async () => results,
+  });
+  const ok = (name: string): Result => ({ name, status: "ok" });
+  const failed = (name: string): Result => ({ name, status: "failed", detail: "boom" });
+
+  test("tells the reporter about each item, start before finish, in order", async () => {
+    const events: string[] = [];
+    const rep: Reporter = {
+      start: (s, i) => events.push(`start ${s}.${i}`),
+      finish: (s, i, rs) => events.push(`finish ${s}.${i} ${rs.map((r) => r.name)}`),
+    };
+    await run(
+      [
+        { name: "A", items: [item("a1", [ok("a1")]), item("a2", [ok("x"), ok("y")])] },
+        { name: "B", items: [item("b1", [ok("b1")])] },
+      ],
+      rep,
+      signal(),
+    );
+    expect(events).toEqual([
+      "start 0.0",
+      "finish 0.0 a1",
+      "start 0.1",
+      "finish 0.1 x,y",
+      "start 1.0",
+      "finish 1.0 b1",
+    ]);
+  });
+
+  test("keeps the first error when several keepGoing items fail", async () => {
+    const sum = await run(
+      [
+        {
+          name: "A",
+          items: [item("one", [failed("one")], true), item("two", [failed("two")], true)],
+        },
+      ],
+      recorder(),
+      signal(),
+    );
+    expect(sum.error?.message).toBe("one: boom");
+    expect(sum.tally.failed).toBe(2);
+  });
+
+  test("a failure while aborting is reported as aborted", async () => {
+    const controller = new AbortController();
+    const sections = [
+      {
+        name: "A",
+        items: [
+          {
+            label: "slow",
+            keepGoing: true,
+            run: async () => {
+              controller.abort(); // Ctrl-C while it runs; it fails as a result
+              return [failed("slow")];
+            },
+          },
+          item("next", [ok("next")]),
+        ],
+      },
+    ];
+    const rec = recorder();
+    const sum = await run(sections, rec, controller.signal);
+    expect(sum.error).toBeInstanceOf(AbortedError);
+    expect(rec.lines).toEqual(["error slow"]);
+  });
+
+  test("aborting between items stops before the next one", async () => {
+    const controller = new AbortController();
+    const rec = recorder();
+    const sum = await run(
+      [
+        {
+          name: "A",
+          items: [
+            { label: "first", run: async () => (controller.abort(), [ok("first")]) },
+            item("second", [ok("second")]),
+          ],
+        },
+      ],
+      rec,
+      controller.signal,
+    );
+    expect(sum.error).toBeInstanceOf(AbortedError);
+    expect(rec.lines).toEqual(["ok first"]);
+    expect(sum.tally.unchanged).toBe(1);
+  });
+
+  test("measures the elapsed time", async () => {
+    const slow = {
+      label: "slow",
+      run: async () => (await new Promise((r) => setTimeout(r, 30)), []),
+    };
+    const sum = await run([{ name: "A", items: [slow] }], recorder(), signal());
+    expect(sum.elapsedMs).toBeGreaterThanOrEqual(25);
+  });
+});
+
+test("plan passes the options on to ops and steps", async () => {
+  const cfg = { ...setup(), dryRun: true };
+  const sum = await run(plan(cfg), recorder(), signal());
+  expect(sum.tally.changed).toBe(8);
+  expect(existsSync(path.join(cfg.home, ".zshrc")), "a dry run wrote files").toBe(false);
+  expect(
+    cfg.runner.calls.some((c) => c.includes("switch.sh")),
+    "a dry run ran switch.sh",
+  ).toBe(false);
+});

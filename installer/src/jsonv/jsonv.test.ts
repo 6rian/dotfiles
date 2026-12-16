@@ -40,7 +40,7 @@ describe("jsonv", () => {
     expect(compact(o)).toBe(`{"a":"9","c":"3"}`);
   });
 
-  test.each([`{} {}`, `{"a":`, `{"a" 1}`, `[1,]`, `"unterminated`, `nul`])(
+  test.each([``, `   `, `{} {}`, `{"a":`, `{"a" 1}`, `[1,]`, `"unterminated`, `nul`])(
     "parse rejects %s",
     (text) => {
       expect(() => parse(text)).toThrow(SyntaxError);

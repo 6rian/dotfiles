@@ -3,7 +3,7 @@ import { describe, expect, test } from "vitest";
 import { AbortedError, type Summary } from "../../engine/engine.js";
 import type { Change } from "../../jsonmerge/jsonmerge.js";
 import { Tally } from "../../result/result.js";
-import { decider, footer, header, reporter } from "./plain.js";
+import { decider, footer, header, line, reporter } from "./plain.js";
 
 /** A Writer that collects what's written. */
 function buffer() {
@@ -53,6 +53,35 @@ test("the footer is the last line, even when aborted", () => {
   expect(b.text).toBe("[error] aborted\nchanged=0 unchanged=0\n");
 });
 
+test("line leaves out an empty detail and indents lines", () => {
+  const b = buffer();
+  line(b, { name: "a", status: "created" });
+  line(b, { name: "b", status: "updated", detail: "", lines: ["x", "y"] });
+  expect(b.text).toBe("[changed] a\n[changed] b\n  x\n  y\n");
+});
+
+test("header says nothing for a normal run, and names each mode", () => {
+  const b = buffer();
+  header(b);
+  expect(b.text).toBe("");
+  header(b, true, true);
+  expect(b.text).toBe(
+    "[dry-run] nothing will be changed\n[overwrite] copy-guarded files are replaced without asking\n",
+  );
+});
+
+test("the reporter writes nothing on start", () => {
+  const b = buffer();
+  reporter(b).start(0, 0);
+  expect(b.text).toBe("");
+});
+
+test("a failed run's footer has no [error] line; the failure was already printed", () => {
+  const b = buffer();
+  footer(b, summary({ changed: 1, failed: 1 }, new Error("x: boom")));
+  expect(b.text).toBe("changed=1 unchanged=0\n");
+});
+
 describe("decider", () => {
   const changes: Change[] = [
     { kind: "added", path: ["a"], local: true },
@@ -65,6 +94,23 @@ describe("decider", () => {
     const kept = await decider(Readable.from(["\nn\nyes\n"]), out)("s.json", changes);
     expect(kept.map((c) => c.path.join("."))).toEqual(["a", "c"]);
     expect(out.text).toContain("[Y/n]");
+  });
+
+  test("asks about each change, naming the file", async () => {
+    const out = buffer();
+    await decider(Readable.from(["y\nY\nNO\n"]), out)("s.json", changes);
+    expect(out.text).toBe(
+      "s.json has local changes not in the repo:\n" +
+        "  + a = true   (only in local)\n    Keep this change? [Y/n] " +
+        "  + b = true   (only in local)\n    Keep this change? [Y/n] " +
+        '  - c   (deleted locally; repo has "x")\n    Keep this change? [Y/n] ',
+    );
+  });
+
+  test("keeps reading the same input across files", async () => {
+    const decide = decider(Readable.from(["n\ny\n"]), buffer());
+    expect(await decide("one", changes.slice(0, 1))).toEqual([]);
+    expect(await decide("two", changes.slice(1, 2))).toEqual([changes[1]]);
   });
 
   test("closed input aborts", async () => {

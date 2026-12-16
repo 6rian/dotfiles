@@ -46,6 +46,24 @@ describe("manifest", () => {
     expect(() => parse(JSON.stringify({ groups: [{ name: "G", entries }] }))).toThrow(want);
   });
 
+  test.each<[string, unknown, string]>([
+    ["a list at the top", [], "the file must be an object"],
+    ["no groups", { groups: [] }, "no groups"],
+    ["a group without a name", { groups: [{ entries: [] }] }, "a group has no name"],
+    [
+      "an entry that isn't an object",
+      { groups: [{ name: "G", entries: ["x"] }] },
+      "entry 1 must be an object",
+    ],
+    ["an unknown top-level field", { groups: [], extra: 1 }, `the file: unknown field "extra"`],
+  ])("rejects %s", (_name, doc, want) => {
+    expect(() => parse(JSON.stringify(doc))).toThrow(want);
+  });
+
+  test("a group may have no entries yet", () => {
+    expect(count(parse(JSON.stringify({ groups: [{ name: "G" }] })))).toBe(0);
+  });
+
   test("rejects invalid JSON", () => {
     expect(() => parse(`{"groups": [`)).toThrow(/^manifest: /);
   });

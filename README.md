@@ -95,11 +95,13 @@ lists.
 | `--plain` | Print one line per result instead of the TUI. |
 | `-h`, `--help` | List the options. |
 
-**Building it.** `install.sh` runs `npm ci` when `package-lock.json`
+**Building it.** `install.sh` runs `pnpm install` when `pnpm-lock.yaml`
 changes and rebuilds the app (`installer/dist/`, not tracked) whenever its
 sources are newer, e.g. after a pull. It uses `node` (22 or newer) from
 `PATH`, or else `mise exec node@24`, which installs that Node on first use.
-With neither, it stops and says so.
+It uses `pnpm` from `PATH`, or else Node's `corepack`, which fetches the
+pnpm version `package.json` pins. When it can't find what it needs, it stops
+and says so.
 
 **In a terminal** you get a TUI: each section fills in as it runs, listing
 only what changed, was skipped or failed. Things already in place are just
@@ -149,28 +151,33 @@ format, so editors with a JSON language server complete and check entries.
 | `repos-compat` | Only `~/working/repos`: a symlink to a legacy `~/repos` if one exists, otherwise a real directory. |
 
 No rebuild is needed: the installer reads the manifest when it runs.
-`npm test` in `installer/` checks the manifest and that every `src` exists.
+`pnpm test` in `installer/` checks the manifest and that every `src` exists.
 
 ### Working on the installer
 
 ```sh
-cd installer && npm install && npm test
+cd installer && pnpm install && pnpm test
 ```
 
 It's [Ink](https://github.com/vadimdemedes/ink) (React for the terminal)
-for the TUI, and [Vitest](https://vitest.dev) for the tests, which sit next
-to the code they test.
+for the TUI, and [Vitest](https://vitest.dev) for the tests. Every source
+file has a `.test.ts` (or `.test.tsx`) beside it; shared fixtures are in
+`testutil.ts` files. The TUI tests render components with Ink's
+`renderToString`, and `run.test.tsx` drives the whole app through a fake
+terminal. `pnpm coverage` shows what the tests reach.
 
 | Module | Does |
 |---|---|
+| `src/cli.ts` | Options, choosing the TUI or plain output, exit codes. `main.ts` passes it the real process. |
 | `src/manifest` | Reads and validates `manifest.json`. |
 | `src/ops` | One file per manifest kind. |
 | `src/jsonmerge`, `src/jsonv` | The Claude settings diff and merge; JSON that keeps key order. |
 | `src/steps` | Submodules, Homebrew, theme and nvim plugins. |
+| `src/runner` | Runs commands; `fake.ts` stands in for them in tests. |
 | `src/engine` | Runs everything in order and reports progress. |
 | `src/ui/tui`, `src/ui/plain` | The two outputs. |
 
-`npm run typecheck` runs `tsc`, and `npm run format` runs Prettier. CI
+`pnpm typecheck` runs `tsc`, and `pnpm format` runs Prettier. CI
 (`.github/workflows/installer.yml`) runs the format check, the typecheck
 and the tests on Linux and macOS.
 

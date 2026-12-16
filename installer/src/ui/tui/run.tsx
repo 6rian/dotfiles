@@ -1,8 +1,14 @@
-import { render } from "ink";
+import { render, type RenderOptions } from "ink";
 import * as engine from "../../engine/engine.js";
 import type { Change } from "../../jsonmerge/jsonmerge.js";
 import { App, Model, type Info } from "./model.js";
 import { ColorsProvider, type Palette } from "./styles.js";
+
+/** The terminal the TUI draws on and reads keys from: the process's, or fakes in tests. */
+export interface Streams {
+  stdin: NonNullable<RenderOptions["stdin"]>;
+  stdout: NonNullable<RenderOptions["stdout"]>;
+}
 
 /**
  * Builds the plan from cfg and runs it with the TUI. cfg.decide is set to the
@@ -13,6 +19,7 @@ export async function run(
   info: Info,
   palette: Palette,
   signal: AbortSignal,
+  streams: Streams = { stdin: process.stdin, stdout: process.stdout },
 ): Promise<engine.Summary> {
   const controller = new AbortController();
   signal.addEventListener("abort", () => controller.abort(), { once: true });
@@ -37,7 +44,13 @@ export async function run(
     <ColorsProvider value={palette}>
       <App model={model} />
     </ColorsProvider>,
-    { exitOnCtrlC: false, patchConsole: false },
+    {
+      stdin: streams.stdin,
+      stdout: streams.stdout,
+      exitOnCtrlC: false,
+      patchConsole: false,
+      interactive: true, // live updates even where Ink detects CI
+    },
   );
 
   const reporter: engine.Reporter = {

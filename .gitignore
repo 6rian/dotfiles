@@ -9,4 +9,5 @@ nvim/colors/xeno-*.lua
 # The installer's build and dependencies, made by install.sh in installer/
 installer/dist/
 installer/node_modules/
+installer/coverage/
 installer/bin/

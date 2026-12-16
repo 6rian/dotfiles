@@ -5,10 +5,12 @@
 #   - Called by Ansible's `dotfiles` role in the cyberdelia.lab repo, and at
 #     login by the NixOS desktop's dotfiles-bootstrap service.
 #
-# Dependencies are installed (npm ci) when package-lock.json changes, and the
-# app is rebuilt whenever its sources are newer than the build (e.g. after a
-# pull). Node comes from PATH if it's new enough, or else from mise, which
-# installs the pinned version on first use. Build messages go to stderr so
+# Dependencies are installed (pnpm install) when pnpm-lock.yaml changes, and
+# the app is rebuilt whenever its sources are newer than the build (e.g. after
+# a pull). Node comes from PATH if it's new enough, or else from mise, which
+# installs the pinned version on first use. pnpm comes from PATH, or else from
+# Node's corepack, which fetches the version package.json's packageManager pins.
+# Build messages go to stderr so
 # stdout stays the installer's own output, which Ansible and the NixOS
 # service parse. All options are passed through; run with --help to list
 # them.
@@ -20,35 +22,53 @@ APP_DIR="$REPO_DIR/installer"
 ENTRY="$APP_DIR/dist/main.js"
 NODE_MIN=22   # installer/package.json's engines.node
 MISE_NODE=24  # what mise installs
+export COREPACK_ENABLE_DOWNLOAD_PROMPT=0 # corepack may download pnpm; don't ask
 
-find_node() {
-  if command -v node >/dev/null 2>&1 &&
-    [ "$(node -p 'process.versions.node.split(".")[0]')" -ge "$NODE_MIN" ]; then
-    NODE=(node)
-    NPM=(npm)
-    return
-  fi
-  # Ansible and systemd don't load a login shell, so mise may not be on PATH.
-  local mise
-  for mise in "$(command -v mise 2>/dev/null || true)" "$HOME/.local/bin/mise" \
+# Ansible and systemd don't load a login shell, so mise may not be on PATH.
+find_mise() {
+  local m
+  for m in "$(command -v mise 2>/dev/null || true)" "$HOME/.local/bin/mise" \
     /opt/homebrew/bin/mise /usr/local/bin/mise; do
-    if [ -n "$mise" ] && [ -x "$mise" ]; then
-      NODE=("$mise" exec "node@$MISE_NODE" -- node)
-      NPM=("$mise" exec "node@$MISE_NODE" -- npm)
+    if [ -n "$m" ] && [ -x "$m" ]; then
+      MISE="$m"
       return
     fi
   done
   return 1
 }
 
+find_node() {
+  if command -v node >/dev/null 2>&1 &&
+    [ "$(node -p 'process.versions.node.split(".")[0]')" -ge "$NODE_MIN" ]; then
+    NODE=(node)
+  elif find_mise; then
+    NODE=("$MISE" exec "node@$MISE_NODE" -- node)
+  else
+    return 1
+  fi
+}
+
+# Only needed to build, so it's looked up only when something is out of date.
+find_pnpm() {
+  if command -v pnpm >/dev/null 2>&1; then
+    PNPM=(pnpm)
+  elif command -v corepack >/dev/null 2>&1; then
+    PNPM=(corepack pnpm)
+  elif find_mise; then # Node 25+ no longer bundles corepack; mise's Node 24 does
+    PNPM=("$MISE" exec "node@$MISE_NODE" -- corepack pnpm)
+  else
+    return 1
+  fi
+}
+
 needs_deps() {
-  [ -f "$APP_DIR/node_modules/.package-lock.json" ] || return 0
-  [ "$APP_DIR/package-lock.json" -nt "$APP_DIR/node_modules/.package-lock.json" ]
+  [ -f "$APP_DIR/node_modules/.modules.yaml" ] || return 0
+  [ "$APP_DIR/pnpm-lock.yaml" -nt "$APP_DIR/node_modules/.modules.yaml" ]
 }
 
 needs_build() {
   [ -f "$ENTRY" ] || return 0
-  [ -n "$(find "$APP_DIR/src" "$APP_DIR/package-lock.json" "$APP_DIR"/tsconfig*.json \
+  [ -n "$(find "$APP_DIR/src" "$APP_DIR/pnpm-lock.yaml" "$APP_DIR"/tsconfig*.json \
     -newer "$ENTRY" -print -quit)" ]
 }
 
@@ -58,10 +78,17 @@ if ! find_node; then
 fi
 
 if needs_deps || needs_build; then
+  if ! find_pnpm; then
+    echo "[error] building the installer needs pnpm, corepack or mise -- install one, then re-run" >&2
+    exit 1
+  fi
   echo "building the installer (installer/) ..." >&2
+  # confirm-modules-purge=false: replace a node_modules made by another
+  # package manager without asking (there's no terminal to ask on).
   if ! (cd "$APP_DIR" &&
-    { ! needs_deps || "${NPM[@]}" ci --no-audit --no-fund --loglevel=error; } &&
-    "${NPM[@]}" run --silent build) >&2; then
+    { ! needs_deps || "${PNPM[@]}" install --frozen-lockfile --reporter=append-only \
+      --config.confirm-modules-purge=false; } &&
+    "${PNPM[@]}" run --silent build) >&2; then
     echo "[error] building the installer failed -- see the errors above" >&2
     exit 1
   fi
