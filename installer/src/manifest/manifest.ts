@@ -123,6 +123,7 @@ function checkSkip(value: unknown, where: string): HostKind[] {
       throw new Error(`${where}: unknown host kind "${v}" (known: ${hostKinds.join(", ")})`);
     }
   }
+  if (new Set(value).size !== value.length) throw new Error(`${where} lists a host kind twice`);
   return value as HostKind[];
 }
 

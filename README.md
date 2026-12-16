@@ -176,31 +176,8 @@ No rebuild is needed: the installer reads the manifest when it runs.
 
 ### Working on the installer
 
-```sh
-cd installer && pnpm install && pnpm test
-```
-
-It's [Ink](https://github.com/vadimdemedes/ink) (React for the terminal)
-for the TUI, and [Vitest](https://vitest.dev) for the tests. Every source
-file has a `.test.ts` (or `.test.tsx`) beside it; shared fixtures are in
-`testutil.ts` files. The TUI tests render components with Ink's
-`renderToString`, and `run.test.tsx` drives the whole app through a fake
-terminal. `pnpm coverage` shows what the tests reach.
-
-| Module | Does |
-|---|---|
-| `src/cli.ts` | Options, choosing the TUI or plain output, exit codes. `main.ts` passes it the real process. |
-| `src/manifest` | Reads and validates `manifest.json`. |
-| `src/ops` | One file per manifest kind. |
-| `src/jsonmerge`, `src/jsonv` | The Claude settings diff and merge; JSON that keeps key order. |
-| `src/steps` | Submodules, Homebrew, theme and nvim plugins. |
-| `src/runner` | Runs commands; `fake.ts` stands in for them in tests. |
-| `src/engine` | Runs everything in order and reports progress. |
-| `src/ui/tui`, `src/ui/plain` | The two outputs. |
-
-`pnpm typecheck` runs `tsc`, and `pnpm format` runs Prettier. CI
-(`.github/workflows/installer.yml`) runs the format check, the typecheck
-and the tests on Linux and macOS.
+See [`installer/README.md`](installer/README.md): how to build and test it,
+its layout, and links to its architecture and design decisions.
 
 ## Theme
 

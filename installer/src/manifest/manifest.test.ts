@@ -74,6 +74,7 @@ describe("manifest", () => {
 
   test.each([
     ["not a list", "work", /G" entry 1 \(a\): skip must be a list/],
+    ["a repeat", ["work", "work"], /skip lists a host kind twice/],
     ["an unknown host kind", ["home"], /unknown host kind "home" \(known: work\)/],
   ])("rejects a skip that is %s", (_name, skip, want) => {
     const entry = { kind: "link", src: "a", dest: "a", skip };
