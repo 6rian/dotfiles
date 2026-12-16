@@ -69,7 +69,7 @@ function validate(doc: unknown): Manifest {
   const root = record(doc, "the file", ["$schema", "groups"]);
   if (!Array.isArray(root.groups) || root.groups.length === 0) throw new Error("no groups");
 
-  const seen = new Set<string>();
+  const seen = new Set<string>(); // dests so far, across all groups
   const groups = root.groups.map((g: unknown): Group => {
     const group = record(g, "a group", ["name", "entries"]);
     if (typeof group.name !== "string" || group.name === "") {

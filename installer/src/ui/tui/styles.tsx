@@ -66,8 +66,8 @@ export function Spinner() {
 
 /**
  * The glyph and color for each status. Color only where it means something:
- * green good, cyan/yellow changed (yellow when something was replaced), red
- * failed, dim for nothing to do.
+ * green good, cyan created or updated, yellow a stale symlink fixed, orange
+ * a real file or directory replaced, red failed, dim skipped.
  */
 export function statusLook(status: Status, c: Palette): { glyph: string; color: string } {
   switch (status) {

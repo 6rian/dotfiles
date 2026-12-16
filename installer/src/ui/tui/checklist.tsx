@@ -32,11 +32,13 @@ export class Checklist {
     } else if (input === " " || input === "x") {
       this.keep[this.cursor] = !this.keep[this.cursor];
     } else if (input === "a") {
+      // Select all, unless all already are: then select none.
       const all = this.keptCount() < this.keep.length;
       this.keep.fill(all);
     } else if (key.return) {
       return true;
     }
+    // Scroll just enough to keep the cursor in view.
     if (this.cursor < this.offset) this.offset = this.cursor;
     if (this.cursor >= this.offset + checklistRows) this.offset = this.cursor - checklistRows + 1;
     return false;

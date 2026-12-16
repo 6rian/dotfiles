@@ -42,6 +42,8 @@ function copyDir(env: Env, src: string, dest: string): Result[] {
   const current = symlinkTarget(d);
   if (current !== null) {
     act(env, () => unlinkSync(d));
+    // Treat dest as empty from here on. In a dry run the symlink is still
+    // there, and looking through it would compare the repo with itself.
     fresh = true;
     out.push({
       name: dest,
@@ -69,15 +71,16 @@ function walkFiles(root: string, rel = ""): string[] {
 }
 
 /**
- * Copies one file. assumeMissing is for dry runs, where dest's directory
- * would have been created fresh.
+ * Copies one file. assumeMissing skips looking at dest: copyDir sets it
+ * when dest's directory is new, because in a dry run that directory hasn't
+ * actually been created (or is still the old symlink).
  */
 export function copyFile(env: Env, src: string, dest: string, assumeMissing = false): Result {
   try {
     const s = srcPath(env, src);
     const d = destPath(env, dest);
     const data = readFileSync(s);
-    const mode = statSync(s).mode & 0o777;
+    const mode = statSync(s).mode & 0o777; // permission bits: scripts stay executable
     ensureParent(env, d);
 
     const current = assumeMissing ? null : symlinkTarget(d);
@@ -106,12 +109,13 @@ export function copyFile(env: Env, src: string, dest: string, assumeMissing = fa
  * (including a symlink) is replaced, not written through.
  */
 export function replaceFile(file: string, data: string | Buffer, mode: number): void {
+  // In file's own directory, so the rename never crosses filesystems.
   const tmp = path.join(
     path.dirname(file),
     `.${path.basename(file)}.${randomBytes(4).toString("hex")}`,
   );
   try {
-    writeFileSync(tmp, data, { flag: "wx" });
+    writeFileSync(tmp, data, { flag: "wx" }); // wx: fail if something is already at tmp
     chmodSync(tmp, mode);
     renameSync(tmp, file);
   } catch (err) {

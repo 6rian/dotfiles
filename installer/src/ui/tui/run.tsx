@@ -21,9 +21,13 @@ export async function run(
   signal: AbortSignal,
   streams: Streams = { stdin: process.stdin, stdout: process.stdout },
 ): Promise<engine.Summary> {
+  // Stops the engine. Aborted by the caller's signal, or by Ctrl-C in the UI
+  // (the Model's cancel).
   const controller = new AbortController();
   signal.addEventListener("abort", () => controller.abort(), { once: true });
 
+  // decide needs the model, and the model needs the plan that decide goes
+  // into, so the model is assigned below, before anything can ask.
   let model: Model;
   const decide = (dest: string, changes: Change[]) =>
     new Promise<Change[]>((resolve, reject) => {
@@ -33,6 +37,7 @@ export async function run(
         changes,
         reply: (d) => ("error" in d ? reject(d.error) : resolve(d.kept)),
       });
+      // An abort while the checklist is open ends the wait.
       controller.signal.addEventListener("abort", () => reject(new engine.AbortedError()), {
         once: true,
       });
@@ -64,5 +69,5 @@ export async function run(
 
   await app.waitUntilExit();
   controller.abort(); // a second Ctrl-C quits the UI before the engine finishes
-  return summary;
+  return summary; // settles once the item in flight has stopped
 }

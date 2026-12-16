@@ -12,7 +12,10 @@ export interface Output {
 }
 
 export interface Runner {
-  /** Runs cmd with args in dir. Aborting signal kills it. */
+  /**
+   * Runs cmd with args in dir. Aborting signal kills it. Never rejects: a
+   * command that can't be started or is killed resolves with ok false.
+   */
   run(dir: string, cmd: string, args: string[], signal?: AbortSignal): Promise<Output>;
   /** Finds name on PATH, or returns null. */
   lookPath(name: string): string | null;
@@ -23,6 +26,8 @@ export interface Runner {
  * its own session, without a controlling terminal: anything that would
  * prompt on /dev/tty (sudo, an ssh passphrase) fails instead of writing over
  * the TUI and waiting for input that never comes.
+ *
+ * An abort kills only the command itself, not anything it started.
  */
 export class ExecRunner implements Runner {
   constructor(private readonly detach = false) {}

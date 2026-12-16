@@ -26,6 +26,10 @@ export interface Config {
   work?: boolean;
   manifest: Manifest;
   runner: Runner;
+  /**
+   * Asks which local changes to a copy-guarded file to keep.
+   * Unset when nobody can be asked.
+   */
   decide?: ops.Decider;
 }
 
@@ -43,7 +47,7 @@ export interface Section {
   items: Item[];
 }
 
-/** Hears about progress, in order. */
+/** Hears about progress, in order. section and item are indexes into the plan. */
 export interface Reporter {
   start(section: number, item: number): void;
   finish(section: number, item: number, results: Result[]): void;
@@ -57,7 +61,10 @@ export interface Summary {
   error: Error | null;
 }
 
-/** The run was cancelled (Ctrl-C) between steps. */
+/**
+ * The run was cancelled (Ctrl-C or SIGTERM), between items or while a
+ * prompt was open.
+ */
 export class AbortedError extends Error {
   constructor() {
     super("aborted");
@@ -92,6 +99,8 @@ export function plan(cfg: Config): Section[] {
     decide: cfg.decide,
   };
   const host: HostKind[] = cfg.work ? ["work"] : [];
+  // An entry skipped on this host stays in the plan as an item that only
+  // reports "skipped", so it's shown and counted instead of quietly dropped.
   const entry = (e: Entry): Item => {
     const skipOn = e.skip?.find((k) => host.includes(k));
     const run = skipOn
@@ -147,9 +156,12 @@ export async function run(
         sum.tally.add(r);
         if (r.status === "failed") {
           failedHere = true;
+          // The first failure is the one reported.
           sum.error ??= new Error(`${r.name}: ${r.detail}`);
         }
       }
+      // A failure during an abort is the abort's doing (a killed command, a
+      // closed prompt), so the run counts as aborted, not failed.
       if (failedHere && signal.aborted) return finish(new AbortedError());
       if (failedHere && !item.keepGoing) return finish();
     }

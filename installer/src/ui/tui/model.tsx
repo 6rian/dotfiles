@@ -55,7 +55,8 @@ export type Msg =
 
 /**
  * The TUI's state. The engine and the keyboard send it messages; every
- * message re-renders the view.
+ * message re-renders the view. It's changed in place, so version is what
+ * tells React that something changed.
  */
 export class Model {
   sections: SectionState[];
@@ -72,6 +73,7 @@ export class Model {
   readonly start = Date.now();
 
   private listeners = new Set<() => void>();
+  /** Counts messages; App re-renders when it moves. */
   version = 0;
 
   constructor(
@@ -123,6 +125,7 @@ export class Model {
         this.quit = true;
         break;
       case "key":
+        // One event can hold several key presses (see keypresses).
         for (const { input, key } of keypresses(msg.input, msg.key)) {
           if (key.ctrl && input === "c") this.abort();
           else if (this.prompt?.update(input, key)) this.answer({ kept: this.prompt.kept() });
@@ -131,7 +134,11 @@ export class Model {
     }
   }
 
-  /** Stops the run after the current item. A second Ctrl-C quits now. */
+  /**
+   * Stops the run: the command in flight is killed, an open prompt is
+   * closed, and no further item starts. A second Ctrl-C quits the UI
+   * without waiting for that.
+   */
   private abort(): void {
     if (this.aborting) {
       this.quit = true;
@@ -158,6 +165,7 @@ export function keypresses(
   input: string,
   key: Partial<Key>,
 ): { input: string; key: Partial<Key> }[] {
+  // A single key, or a chord Ink has already decoded: nothing to split.
   if (input.length <= 1 || key.ctrl || key.meta) return [{ input, key }];
   return [...input].map((ch) =>
     ch === "\r" || ch === "\n" ? { input: "", key: { return: true } } : { input: ch, key: {} },
@@ -174,6 +182,8 @@ export function App({ model }: { model: Model }) {
     if (model.quit) exit();
   }, [model.quit]);
 
+  // <Static> prints each item once and never redraws it, so a section goes
+  // in only once it's complete (model.printed).
   const above = ["header" as const, ...model.sections.slice(0, model.printed)];
   return (
     <>
@@ -276,7 +286,9 @@ export function SectionView({ section, width }: { section: SectionState; width: 
       <Text color={c.faint}>·</Text>
     );
 
-  // [text, color] pairs, shown after the rule.
+  // [text, color] pairs, shown after the rule: the result counts once the
+  // section is done or has failed, finished/total while it runs, and the
+  // number of items before it starts.
   const counts: [string, string][] =
     done || failed > 0
       ? (
@@ -295,6 +307,8 @@ export function SectionView({ section, width }: { section: SectionState; width: 
 
   const title = section.name.toUpperCase();
   const right = counts.map(([text]) => text).join(" ");
+  // 6: the marker, the spaces around it, the title and the counts, and one
+  // spare column.
   const fill = Math.max(width - 6 - title.length - right.length, 2);
 
   return (

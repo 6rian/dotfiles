@@ -68,6 +68,7 @@ export async function main(io: IO): Promise<number> {
         repo: { type: "string" }, // set by install.sh; not in --help
         help: { type: "boolean", short: "h" },
       },
+      // Accepted here so a stray argument gets the usage below, not Node's error.
       allowPositionals: true,
     });
   } catch (err) {
@@ -106,17 +107,21 @@ export async function main(io: IO): Promise<number> {
   cfg.upgrade = opts.upgrade;
   cfg.work = opts.work;
 
+  // The TUI needs a terminal at both ends: stdin for keys, stdout to draw on.
   const stdinTTY = io.stdin.isTTY === true;
   const usePlain = opts.plain || !stdinTTY || !io.stdout.isTTY;
 
   let sum: engine.Summary;
   if (usePlain) {
     cfg.runner = io.runner ?? new ExecRunner();
+    // Ask about local changes only if someone can answer. With no decider, a
+    // copy-guarded file that has local changes fails the run (ops/guarded.ts).
     if (stdinTTY) cfg.decide = plain.decider(io.stdin, io.stdout, io.signal);
     plain.header(io.stdout, cfg);
     sum = await engine.run(engine.plan(cfg), plain.reporter(io.stdout), io.signal);
     plain.footer(io.stdout, sum);
   } else {
+    // Detached, so no command can prompt over the TUI (see ExecRunner).
     cfg.runner = io.runner ?? new ExecRunner(true);
     const palette = readVariant(cfg.stateHome) === "light" ? light : dark;
     try {
@@ -134,8 +139,8 @@ export async function main(io: IO): Promise<number> {
 
 /**
  * Finds the repo and loads the manifest. Without repo, it's the checkout
- * this file was built in (<repo>/installer/dist/cli.js). runner is set by
- * main.
+ * this file was built in (<repo>/installer/dist/cli.js). The run options
+ * are left unset and runner is a placeholder: main fills them in.
  */
 export function config(
   repo: string | undefined,
@@ -162,10 +167,10 @@ export function headerInfo(cfg: engine.Config, platform: string): Info {
         stdio: ["ignore", "pipe", "ignore"],
       }).trim();
     } catch {
-      return "?";
+      return "?"; // no git, or not a checkout: the header is only for show
     }
   };
-  const rel = path.relative(cfg.home, cfg.repo);
+  const rel = path.relative(cfg.home, cfg.repo); // shown as ~/... when under home
   return {
     host: os.hostname().split(".")[0]!,
     platform: `${platform}/${process.arch}`,

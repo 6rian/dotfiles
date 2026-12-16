@@ -59,6 +59,7 @@ class Parser {
   }
 
   skipSpace(): void {
+    // "x" stands in past the end of the text, to stop the loop there.
     while (" \t\n\r".includes(this.text[this.pos] ?? "x")) this.pos++;
   }
 
@@ -140,6 +141,8 @@ class Parser {
 
   string(): string {
     if (this.text[this.pos] !== '"') this.fail("expected a string");
+    // Find the closing quote, stepping over escaped characters so that \"
+    // doesn't end the string.
     let end = this.pos + 1;
     while (end < this.text.length && this.text[end] !== '"') {
       end += this.text[end] === "\\" ? 2 : 1;
@@ -152,7 +155,7 @@ class Parser {
 
   number(): JsonNumber {
     const re = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
-    re.lastIndex = this.pos;
+    re.lastIndex = this.pos; // sticky (y): matches only right here
     const m = re.exec(this.text);
     if (!m) this.fail(`unexpected character ${JSON.stringify(this.text[this.pos])}`);
     this.pos += m[0].length;
@@ -214,7 +217,7 @@ export function equal(a: Value, b: Value): boolean {
   return a === b;
 }
 
-/** Deep-copies value. */
+/** Deep-copies value, so changing the copy leaves the original alone. */
 export function clone(value: Value): Value {
   if (value instanceof JsonObject) {
     const obj = new JsonObject();

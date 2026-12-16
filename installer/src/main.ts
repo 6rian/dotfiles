@@ -10,6 +10,10 @@
 import os from "node:os";
 import { main } from "./cli.js";
 
+// A signal aborts the run instead of killing the process, so it ends
+// cleanly: the command in flight is killed, nothing further starts, and the
+// summary is still printed. (Under the TUI, Ctrl-C arrives as a key instead;
+// see ui/tui/model.tsx.)
 const controller = new AbortController();
 for (const sig of ["SIGINT", "SIGTERM"] as const) process.on(sig, () => controller.abort());
 

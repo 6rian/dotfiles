@@ -60,6 +60,8 @@ export async function apply(env: Env, e: Entry): Promise<Result[]> {
         return [reposCompat(env, e.dest)];
     }
   } catch (err) {
+    // Anything an op throws (a filesystem error, or AbortedError from the
+    // decider) becomes a failed result; apply itself never rejects.
     return [failed(e.dest, message(err))];
   }
 }
@@ -88,6 +90,7 @@ export function exists(file: string): boolean {
   return lstatSync(file, { throwIfNoEntry: false }) !== undefined;
 }
 
+/** Whether file is a directory, or a symlink to one. */
 export function isDir(file: string): boolean {
   return statSync(file, { throwIfNoEntry: false })?.isDirectory() ?? false;
 }

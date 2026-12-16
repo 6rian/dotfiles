@@ -10,10 +10,9 @@
 # a pull). Node comes from PATH if it's new enough, or else from mise, which
 # installs the pinned version on first use. pnpm comes from PATH, or else from
 # Node's corepack, which fetches the version package.json's packageManager pins.
-# Build messages go to stderr so
-# stdout stays the installer's own output, which Ansible and the NixOS
-# service parse. All options are passed through; run with --help to list
-# them.
+# Build messages go to stderr so stdout stays the installer's own output, which
+# Ansible and the NixOS service parse. All options are passed through; run with
+# --help to list them.
 
 set -euo pipefail
 
@@ -61,11 +60,13 @@ find_pnpm() {
   fi
 }
 
+# node_modules/.modules.yaml is pnpm's record of its last install.
 needs_deps() {
   [ -f "$APP_DIR/node_modules/.modules.yaml" ] || return 0
   [ "$APP_DIR/pnpm-lock.yaml" -nt "$APP_DIR/node_modules/.modules.yaml" ]
 }
 
+# True if anything the build depends on is newer than the built entry point.
 needs_build() {
   [ -f "$ENTRY" ] || return 0
   [ -n "$(find "$APP_DIR/src" "$APP_DIR/pnpm-lock.yaml" "$APP_DIR"/tsconfig*.json \
@@ -92,7 +93,7 @@ if needs_deps || needs_build; then
     echo "[error] building the installer failed -- see the errors above" >&2
     exit 1
   fi
-  touch "$ENTRY" # tsc leaves unchanged outputs alone
+  touch "$ENTRY" # so needs_build compares against the end of this build
 fi
 
 exec "${NODE[@]}" "$ENTRY" --repo "$REPO_DIR" "$@"

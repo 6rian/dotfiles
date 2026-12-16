@@ -19,6 +19,8 @@ import { destPath, exists, srcPath, symlinkTarget, type Env } from "./ops.js";
 export async function copyGuarded(env: Env, src: string, dest: string): Promise<Result[]> {
   const s = srcPath(env, src);
   const d = destPath(env, dest);
+  // No local version to protect: nothing is there yet, or it's a symlink
+  // left by the old layout, which plain copy migrates.
   if (env.overwrite || !exists(d) || symlinkTarget(d) !== null) return copy(env, src, dest);
   if (!exists(s)) return [failed(dest, `source ${src} is missing from the repo`)];
 
@@ -64,8 +66,11 @@ export async function copyGuarded(env: Env, src: string, dest: string): Promise<
 
   const kept = await env.decide(dest, changes); // throws AbortedError on Ctrl-C
   const merged = apply(repo, kept);
+  // Everything was kept, so the live file already says what would be
+  // written: leave it, and its formatting, alone.
   if (same(merged, live)) return [ok(dest, `kept all ${changes.length} local changes`)];
 
+  // Written in the repo's key order and layout, with the live file's mode.
   replaceFile(d, marshal(merged), statSync(d).mode & 0o777);
   const detail = `repo's ${src} + ${kept.length} of ${changes.length} local changes kept`;
   return [{ name: dest, status: "updated", detail }];

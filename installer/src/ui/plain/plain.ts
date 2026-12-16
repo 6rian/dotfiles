@@ -60,7 +60,9 @@ export function decider(
   const aborted = new Promise<never>((_, reject) =>
     signal?.addEventListener("abort", () => reject(new AbortedError()), { once: true }),
   );
-  aborted.catch(() => {}); // only awaited while a prompt is open
+  // Only awaited while a prompt is open; an abort at any other time must
+  // not count as an unhandled rejection.
+  aborted.catch(() => {});
   let lines: AsyncIterator<string> | undefined; // opened on the first question
 
   return async (dest: string, changes: Change[]) => {

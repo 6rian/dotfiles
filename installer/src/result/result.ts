@@ -11,7 +11,7 @@ export type Status =
   | "seeded" // a per-machine file was created from its template
   | "updated" // existing content was brought in line with the repo
   | "skipped" // not applicable on this host
-  | "failed"; // stopped the run
+  | "failed"; // went wrong; fails the run
 
 /** One outcome. */
 export interface Result {

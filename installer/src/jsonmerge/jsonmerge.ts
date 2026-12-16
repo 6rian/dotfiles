@@ -72,6 +72,11 @@ export function diff(repo: Value, local: Value): Change[] {
   return out;
 }
 
+/**
+ * Compares r and l at path. Two objects are compared key by key and two
+ * lists of scalars as sets; anything else that differs (including a change
+ * of type) is one "changed" for the whole value.
+ */
 function walk(r: Value, l: Value, path: string[], out: Change[]): void {
   if (r instanceof JsonObject && l instanceof JsonObject) {
     for (const k of unionKeys(r, l)) {
@@ -94,7 +99,8 @@ function walk(r: Value, l: Value, path: string[], out: Change[]): void {
 
 /**
  * Reports a key that exists only locally. A non-empty object or list of
- * scalars is split into one change per key or entry.
+ * scalars is split into one change per key or entry, by walking it against
+ * an empty one. An empty one has nothing to split, so it's reported whole.
  */
 function addedKey(local: Value, path: string[], out: Change[]): void {
   if (local instanceof JsonObject && local.size > 0) {
@@ -106,10 +112,12 @@ function addedKey(local: Value, path: string[], out: Change[]): void {
   }
 }
 
+/** a's keys in a's order, then the keys only b has. */
 function unionKeys(a: JsonObject, b: JsonObject): string[] {
   return [...a.keys(), ...b.keys().filter((k) => !a.has(k))];
 }
 
+/** Whether list holds no objects or lists. An empty list counts. */
 function scalars(list: Value[]): boolean {
   return list.every((e) => !(e instanceof JsonObject) && !Array.isArray(e));
 }
@@ -123,7 +131,10 @@ function minus(a: Value[], b: Value[]): Value[] {
   return a.filter((e) => !contains(b, e));
 }
 
-/** Returns a copy of repo with the kept changes applied. */
+/**
+ * Returns a copy of repo with the kept changes applied. A change that isn't
+ * kept is just left out, which is what reverts it to the repo's version.
+ */
 export function apply(repo: Value, kept: Change[]): Value {
   let root = clone(repo);
   for (const c of kept) {
@@ -133,9 +144,11 @@ export function apply(repo: Value, kept: Change[]): Value {
         root = setPath(root, c.path, clone(c.local));
         break;
       case "removed":
-        deletePath(root, c.path);
+        deletePath(root, c.path); // keeping a local deletion drops the repo's key
         break;
       case "list-added": {
+        // A list that's only local isn't in root yet: listAt gives [], and
+        // setPath creates it (and any objects above it).
         const list = listAt(root, c.path);
         if (!contains(list, c.local)) root = setPath(root, c.path, [...list, clone(c.local)]);
         break;

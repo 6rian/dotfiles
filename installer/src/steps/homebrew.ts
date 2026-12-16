@@ -30,6 +30,7 @@ export const homebrew: Step = {
     const logFile = path.join(env.stateHome, "dotfiles-brew-bundle.log");
     const bundle = (cmd: string, ...extra: string[]) => {
       const args = ["bundle", cmd, ...extra];
+      // On check too, so outdated entries don't count as missing.
       if (!env.upgrade) args.push("--no-upgrade");
       args.push(`--file=${brewfile}`);
       return env.run.run(env.repo, brew, args, signal);
@@ -48,6 +49,7 @@ export const homebrew: Step = {
       );
     }
     const missing = missingFromCheck(check.out);
+    // The check failed without naming anything to install: brew itself went wrong.
     if (missing.length === 0) {
       writeLog(logFile, check.out);
       return failed(name, `brew bundle check failed, see ${tilde(env.home, logFile)}`);

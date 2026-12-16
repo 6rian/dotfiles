@@ -65,12 +65,14 @@ export const nvimPlugins: Step = {
       try {
         return readFileSync(lockfile, "utf8") !== saved;
       } catch {
-        return true;
+        return true; // gone counts too: put it back
       }
     };
     const putBack = () => writeFileSync(lockfile, saved);
     const restoreFailed = failed(name, `Lazy restore failed, see ${tilde(env.home, logFile)}`);
 
+    // The trap described above. However this ends, the lockfile is left as
+    // it was found.
     if (!(await restore())) {
       putBack();
       return restoreFailed;
@@ -82,7 +84,7 @@ export const nvimPlugins: Step = {
         return restoreFailed;
       }
     }
-    if (rewritten()) putBack();
+    if (rewritten()) putBack(); // in case the second run rewrote it again
 
     const after = await pluginRevs(env, lazyDir, signal);
     const off = mismatches(pins, after);

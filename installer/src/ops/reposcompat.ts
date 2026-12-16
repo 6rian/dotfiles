@@ -17,6 +17,7 @@ export function reposCompat(env: Env, dest: string): Result {
   const d = destPath(env, dest);
   const legacy = path.join(env.home, "repos");
 
+  // Only a real ~/repos directory counts as legacy, not a symlink.
   if (symlinkTarget(legacy) !== null || !isDir(legacy)) return realDir(env, dest);
 
   const current = symlinkTarget(d);
