@@ -1,4 +1,4 @@
-import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 import type { Change } from "../jsonmerge/jsonmerge.js";
@@ -18,6 +18,48 @@ import {
 import { fixture, statuses } from "./testutil.js";
 
 describe("apply", () => {
+  test("won't write through a parent that's a symlink into the repo", async () => {
+    const f = fixture();
+    f.repoFile("karabiner/karabiner.json", "repo's");
+    f.homeLink(".config/karabiner", path.join(f.repo, "karabiner")); // the old layout
+    const link: Entry = {
+      kind: "link",
+      src: "karabiner/karabiner.json",
+      dest: ".config/karabiner/karabiner.json",
+    };
+    const [r] = await apply(f.env(), link);
+    expect(r).toMatchObject({
+      status: "failed",
+      detail: expect.stringMatching(/^~\/\.config\/karabiner is a symlink into this repo/),
+    });
+    expect(readFileSync(path.join(f.repo, "karabiner/karabiner.json"), "utf8")).toBe("repo's");
+    expect(symlinkTarget(path.join(f.repo, "karabiner/karabiner.json"))).toBeNull();
+  });
+
+  test("a parent a dir entry heals first is fine, in a dry run too", async () => {
+    for (const dryRun of [true, false]) {
+      const f = fixture();
+      f.repoFile("tmux/a.conf", "a");
+      f.homeLink(".config/tmux", path.join(f.repo, "tmux"));
+      const env = f.env({ dryRun, healed: new Set() });
+      const results = [
+        ...(await apply(env, { kind: "dir", dest: ".config/tmux" })),
+        ...(await apply(env, { kind: "link", src: "tmux/a.conf", dest: ".config/tmux/a.conf" })),
+      ];
+      expect(results.map((r) => r.status)).not.toContain("failed");
+    }
+  });
+
+  test("a parent symlinked outside the repo is the user's choice, and fine", async () => {
+    const f = fixture();
+    f.repoFile("a", "A");
+    const elsewhere = tempDir();
+    f.homeLink(".config", elsewhere);
+    expect((await apply(f.env(), { kind: "link", src: "a", dest: ".config/a" }))[0]!.status).toBe(
+      "created",
+    );
+  });
+
   test("runs the op for each kind", async () => {
     const f = fixture();
     f.repoFile("a", "A");

@@ -37,6 +37,12 @@ export interface Env {
   overwrite?: boolean;
   /** copy-guarded: asks which changes to keep. Without it, nobody can be asked. */
   decide?: Decider;
+  /**
+   * Directories that were (or, in a dry run, would have been) turned from
+   * a symlink into a real directory earlier in this run. Filled in by the
+   * ops; see repoLinkAbove.
+   */
+  healed?: Set<string>;
 }
 
 /**
@@ -46,6 +52,16 @@ export interface Env {
  */
 export async function apply(env: Env, e: Entry): Promise<Result[]> {
   try {
+    const via = repoLinkAbove(env, destPath(env, e.dest));
+    if (via !== null) {
+      const rel = path.relative(env.home, via);
+      return [
+        failed(
+          e.dest,
+          `~/${rel} is a symlink into this repo (an older layout), so this would write into the repo -- remove that symlink, then re-run`,
+        ),
+      ];
+    }
     switch (e.kind) {
       case "link":
         return [link(env, e.src!, e.dest)];
@@ -104,11 +120,35 @@ export function isDir(file: string): boolean {
  * folder, another volume) is their setup, not ours.
  */
 export function isStaleLink(env: Env, file: string, target: string): boolean {
-  const resolved = path.resolve(path.dirname(file), target);
-  if (!exists(resolved)) return true;
-  const real = realpathSync(resolved);
+  return !exists(path.resolve(path.dirname(file), target)) || intoRepo(env, file);
+}
+
+/** Whether file, once every symlink is followed, is in the repo. */
+function intoRepo(env: Env, file: string): boolean {
+  let real: string;
+  try {
+    real = realpathSync(file);
+  } catch {
+    return false; // dangling
+  }
   const repo = realpathSync(env.repo);
   return real === repo || real.startsWith(repo + path.sep);
+}
+
+/**
+ * The nearest directory between $HOME and file that's a symlink into the
+ * repo, or null. Through one, an op would write into (or, for link,
+ * replace) the repo's own files: ~/.config/karabiner -> <repo>/karabiner
+ * makes ~/.config/karabiner/karabiner.json the repo's file itself. A
+ * directory an earlier entry healed in this run doesn't count: in a dry
+ * run it's still the symlink, but a real run would have replaced it.
+ */
+export function repoLinkAbove(env: Env, file: string): string | null {
+  for (let dir = path.dirname(file); dir.startsWith(env.home + path.sep); dir = path.dirname(dir)) {
+    if (env.healed?.has(dir)) return null;
+    if (symlinkTarget(dir) !== null && intoRepo(env, dir)) return dir;
+  }
+  return null;
 }
 
 /**

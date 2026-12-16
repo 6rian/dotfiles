@@ -22,6 +22,7 @@ export function realDir(env: Env, dest: string): Result {
       unlinkSync(d);
       mkdirSync(d, { recursive: true });
     });
+    env.healed?.add(d);
     return {
       name: dest,
       status: "relinked",

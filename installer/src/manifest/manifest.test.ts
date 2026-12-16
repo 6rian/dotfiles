@@ -29,6 +29,7 @@ describe("manifest", () => {
 
   test.each<[string, object[], string]>([
     ["unknown kind", [{ kind: "hardlink", src: "a", dest: "a" }], `unknown kind "hardlink"`],
+    ["inherited name as kind", [{ kind: "toString", src: "a", dest: "a" }], "unknown kind"],
     ["missing src", [{ kind: "link", dest: "a" }], "src: missing"],
     ["src on dir", [{ kind: "dir", src: "a", dest: "a" }], "takes no src"],
     ["absolute dest", [{ kind: "dir", dest: "/etc/x" }], "is absolute"],

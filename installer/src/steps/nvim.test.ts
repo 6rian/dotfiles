@@ -2,7 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 import { fail, FakeRunner, out } from "../runner/fake.js";
-import { write } from "../testutil.js";
+import { tempDir, write } from "../testutil.js";
 import { nvimPlugins, parseLock } from "./nvim.js";
 import { expectResult, newEnv } from "./testutil.js";
 
@@ -10,7 +10,7 @@ const lock = `{
   "a.nvim": { "branch": "main", "commit": "aaaaaaaaaa" },
   "b.nvim": { "branch": "main", "commit": "bbbbbbbbbb" }
 }`;
-const restoreCmd = "nvim --headless +Lazy! restore +qa";
+const restoreCmd = "/bin/nvim --headless +Lazy! restore +qa";
 
 /**
  * Fakes a lazy.nvim install: plugin dirs with a .git, a `git rev-parse` that
@@ -40,7 +40,7 @@ describe("nvimPlugins", () => {
     const { env, fake } = nvimFixture({ "a.nvim": "aaaaaaaaaa", "b.nvim": "bbbbbbbbbb" });
     expectResult(await nvimPlugins.run({ ...env, dryRun: true }), "ok", "match");
     expectResult(await nvimPlugins.run(env), "ok", "match nvim/lazy-lock.json");
-    expect(fake.calls.filter((c) => c.startsWith("nvim")).length).toBe(1); // the real run restores once
+    expect(fake.calls.filter((c) => c.startsWith("/bin/nvim")).length).toBe(1); // the real run restores once
   });
 
   test("restores plugins that moved, and logs nvim's output", async () => {
@@ -122,6 +122,15 @@ describe("nvimPlugins", () => {
     const env = newEnv(fake);
     expectResult(await nvimPlugins.run(env), "skipped", "nvim not installed");
     fake.paths.nvim = "/bin/nvim";
+    expectResult(await nvimPlugins.run(env), "skipped", "no nvim/lazy-lock.json");
+  });
+
+  test("finds an nvim that isn't on PATH in Homebrew's folder", async () => {
+    const fake = new FakeRunner();
+    const env = newEnv(fake);
+    const bin = tempDir();
+    write(path.join(bin, "nvim"), "");
+    env.toolDirs = [bin];
     expectResult(await nvimPlugins.run(env), "skipped", "no nvim/lazy-lock.json");
   });
 

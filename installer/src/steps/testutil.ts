@@ -17,6 +17,7 @@ export function newEnv(fake: FakeRunner): Env {
     stateHome: path.join(root, "home/.local/state"),
     dataHome: path.join(root, "home/.local/share"),
     run: fake,
+    toolDirs: [], // only what the fake's lookPath knows, never this machine's
   };
   mkdirSync(env.repo, { recursive: true });
   mkdirSync(env.home, { recursive: true });

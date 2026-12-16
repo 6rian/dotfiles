@@ -89,6 +89,10 @@ where a symlink belongs is never deleted: it's moved aside to
 `<name>.bak-<date>-<time>`. It only touches the destinations the manifest
 lists.
 
+An entry whose destination is under a symlink into this repo (say
+`~/.config/karabiner` left linked to the repo's `karabiner/`) fails instead
+of writing into the repo: remove that symlink and re-run.
+
 If a manifest entry fails, the entries after it still run and the run
 fails at the end. A failed step (submodules, the theme, Neovim plugins)
 stops the run.
@@ -109,7 +113,8 @@ sources are newer, e.g. after a pull. It uses `node` (22.12 or newer) from
 `PATH`, or else `mise exec node@24`, which installs that Node on first use.
 It uses `pnpm` from `PATH`, or else Node's `corepack`, which fetches the
 pnpm version and checksum `package.json` pins. When it can't find what it
-needs, it stops and says so.
+needs, it stops and says so. If two runs start at once (a manual run and
+the login service), one builds and the other waits for it.
 
 **In a terminal** you get a TUI: each section fills in as it runs, listing
 only what changed, was skipped or failed. Things already in place are just
@@ -136,7 +141,11 @@ file isn't touched.
 
 It doesn't remember your answers, so the same changes come up on the next
 run. Without a terminal it can't ask, so it lists the changes and fails:
-run it in a terminal, or pass `-o`.
+run it in a terminal, or pass `-o`. That list ends up in Ansible's output
+and the journal, so values that may be secret (anything under `env`, or a
+key named like a token, key or password) are shown as `<hidden>`. If the
+file changes while the checklist is open, nothing is written and the run
+fails; re-run to compare again.
 
 ### Adding a config file
 

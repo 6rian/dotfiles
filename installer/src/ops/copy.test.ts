@@ -109,6 +109,16 @@ describe("copy a directory", () => {
     expect(readFileSync(path.join(theirs, "a.json"), "utf8")).toBe("a");
   });
 
+  test("follows a symlinked directory inside src", () => {
+    const f = fixture();
+    f.repoFile("themes/shared/a.json", "a");
+    symlinkSync("shared", path.join(f.repo, "themes/linked"));
+    expect(statuses(copy(f.env(), "themes", "t"))).toBe(
+      "t/linked/a.json:created t/shared/a.json:created",
+    );
+    expect(f.read("t/linked/a.json")).toBe("a");
+  });
+
   test("in name order, depth first", () => {
     const f = fixture();
     for (const p of ["b", "a/z", "a/y", "c"]) f.repoFile(`d/${p}`, p);

@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { failed, message, ok } from "../result/result.js";
-import { tilde, writeLog, type Env, type Step } from "./steps.js";
+import { findTool, tilde, writeLog, type Env, type Step } from "./steps.js";
 
 const name = "nvim plugins";
 
@@ -23,9 +23,8 @@ const name = "nvim plugins";
 export const nvimPlugins: Step = {
   name,
   async run(env, signal) {
-    if (env.run.lookPath("nvim") === null) {
-      return { name, status: "skipped", detail: "nvim not installed" };
-    }
+    const nvim = findTool(env, "nvim");
+    if (nvim === null) return { name, status: "skipped", detail: "nvim not installed" };
     const lockfile = path.join(env.repo, "nvim", "lazy-lock.json");
     let saved: string;
     try {
@@ -54,7 +53,7 @@ export const nvimPlugins: Step = {
     const restore = async () => {
       const res = await env.run.run(
         env.home,
-        "nvim",
+        nvim, // the full path: it may not be on PATH (see findTool)
         ["--headless", "+Lazy! restore", "+qa"],
         signal,
       );

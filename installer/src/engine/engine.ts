@@ -26,6 +26,8 @@ export interface Config {
   work?: boolean;
   manifest: Manifest;
   runner: Runner;
+  /** Where steps look for brew and nvim after PATH; tests set []. */
+  toolDirs?: string[];
   /**
    * Asks which local changes to a copy-guarded file to keep.
    * Unset when nobody can be asked.
@@ -76,6 +78,7 @@ export function plan(cfg: Config): Section[] {
     dryRun: cfg.dryRun,
     upgrade: cfg.upgrade,
     run: cfg.runner,
+    toolDirs: cfg.toolDirs,
   };
   const step = (s: steps.Step, keepGoing = false): Item => ({
     label: s.name,
@@ -89,6 +92,7 @@ export function plan(cfg: Config): Section[] {
     dryRun: cfg.dryRun,
     overwrite: cfg.overwrite,
     decide: cfg.decide,
+    healed: new Set(),
   };
   const host: HostKind[] = cfg.work ? ["work"] : [];
   // An entry skipped on this host stays in the plan as an item that only

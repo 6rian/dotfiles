@@ -82,7 +82,8 @@ function validate(doc: unknown): Manifest {
       const where = `group "${name}" entry ${i + 1}`;
       const raw = record(e, where, ["kind", "src", "dest", "skip"]);
       const kind = raw.kind as Kind;
-      if (!(kind in needsSrc)) throw new Error(`${where}: unknown kind "${raw.kind}"`);
+      // Object.hasOwn, not `in`: `in` also accepts inherited names like "toString".
+      if (!Object.hasOwn(needsSrc, kind)) throw new Error(`${where}: unknown kind "${raw.kind}"`);
 
       const dest = checkRel(raw.dest, `${where}: dest`);
       const src = raw.src as string | undefined;

@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
 import { fail, FakeRunner, out } from "../runner/fake.js";
-import { failuresFromInstall, findBrew, homebrew, missingFromCheck } from "./homebrew.js";
+import { failuresFromInstall, homebrew, missingFromCheck } from "./homebrew.js";
 import { expectResult, newEnv } from "./testutil.js";
 
 const checkOutput =
@@ -98,15 +98,6 @@ describe("homebrew", () => {
     expectResult(await homebrew.run(env), "updated", "installed or upgraded 1");
     expect(fake.calls.filter((c) => c.includes("--no-upgrade"))).toEqual([]);
   });
-});
-
-test("findBrew looks on PATH, then at the default prefixes", () => {
-  const fake = new FakeRunner();
-  const env = newEnv(fake);
-  expect(findBrew(env, ["/nonexistent/brew"])).toBeNull();
-  expect(findBrew(env, ["/nonexistent/brew", "/bin/sh"])).toBe("/bin/sh");
-  fake.paths.brew = "/on/path/brew";
-  expect(findBrew(env, ["/bin/sh"])).toBe("/on/path/brew");
 });
 
 test("missingFromCheck pulls the entries out of brew bundle check", () => {

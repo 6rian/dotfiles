@@ -141,6 +141,30 @@ describe("copyGuarded", () => {
     expect(r).toMatchObject({ status: "failed", detail: `source ${src} is missing from the repo` });
   });
 
+  test("secret values are hidden in the listed changes", async () => {
+    const f = guarded(
+      `{"model":"opus","permissions":{"allow":["a"]},"env":{"ANTHROPIC_API_KEY":"sk-ant-x"},"apiKeyHelper":"pass show k"}`,
+    );
+    const [r] = await copyGuarded(f.env(), src, dest);
+    expect(r!.lines).toEqual([
+      `+ env.ANTHROPIC_API_KEY = <hidden>   (only in local)`,
+      `+ apiKeyHelper = <hidden>   (only in local)`,
+    ]);
+    expect(JSON.stringify(r)).not.toContain("sk-ant-x");
+  });
+
+  test("a file rewritten while the prompt was open is left alone, and fails", async () => {
+    const f = guarded(liveSettings);
+    const rewritten = `{"model":"haiku"}`;
+    const decide: Decider = async () => {
+      f.homeFile(dest, rewritten); // Claude Code saving meanwhile
+      return [];
+    };
+    const [r] = await copyGuarded(f.env({ decide }), src, dest);
+    expect(r).toMatchObject({ status: "failed", detail: expect.stringContaining("re-run") });
+    expect(f.read(dest)).toBe(rewritten);
+  });
+
   test("a decider that throws (Ctrl-C) propagates, without writing", async () => {
     const f = guarded(liveSettings);
     const decide = async (): Promise<Change[]> => {

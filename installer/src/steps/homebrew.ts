@@ -1,7 +1,6 @@
-import { existsSync } from "node:fs";
 import path from "node:path";
 import { failed, ok } from "../result/result.js";
-import { tilde, writeLog, type Env, type Step } from "./steps.js";
+import { findTool, tilde, writeLog, type Step } from "./steps.js";
 
 const name = "homebrew (Brewfile)";
 
@@ -19,7 +18,7 @@ const name = "homebrew (Brewfile)";
 export const homebrew: Step = {
   name,
   async run(env, signal) {
-    const brew = findBrew(env);
+    const brew = findTool(env, "brew");
     if (brew === null) {
       return failed(
         name,
@@ -73,17 +72,6 @@ export const homebrew: Step = {
     return { name, status: "updated", detail: `${did} ${missing.length}`, lines: missing };
   },
 };
-
-/**
- * Finds brew on PATH or at its default prefixes (Ansible and fresh shells
- * may not have it on PATH).
- */
-export function findBrew(
-  env: Env,
-  prefixes = ["/opt/homebrew/bin/brew", "/usr/local/bin/brew"],
-): string | null {
-  return env.run.lookPath("brew") ?? prefixes.find((p) => existsSync(p)) ?? null;
-}
 
 /**
  * Pulls the entries out of `brew bundle check --verbose` lines like

@@ -71,6 +71,7 @@ function setup(): Config & { runner: FakeRunner } {
     dataHome: path.join(home, ".local/share"),
     manifest: parse(testManifest),
     runner,
+    toolDirs: [],
   };
 }
 

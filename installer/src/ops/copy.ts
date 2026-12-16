@@ -53,6 +53,7 @@ function copyDir(env: Env, src: string, dest: string): Result[] {
   const current = symlinkTarget(d);
   if (current !== null && isStaleLink(env, d, current)) {
     act(env, () => unlinkSync(d));
+    env.healed?.add(d);
     // Treat dest as empty from here on. In a dry run the symlink is still
     // there, and looking through it would compare the repo with itself.
     fresh = true;
@@ -72,13 +73,20 @@ function copyDir(env: Env, src: string, dest: string): Result[] {
   return out;
 }
 
-/** The files under root, relative to it, depth first in name order. */
+/**
+ * The files under root, relative to it, depth first in name order. A
+ * symlink to a directory is walked like a directory, so its files are
+ * copied rather than failing as one unreadable "file".
+ */
 function walkFiles(root: string, rel = ""): string[] {
   const entries = readdirSync(path.join(root, rel), { withFileTypes: true });
   entries.sort((a, b) => (a.name < b.name ? -1 : 1));
-  return entries.flatMap((e) =>
-    e.isDirectory() ? walkFiles(root, path.join(rel, e.name)) : [path.join(rel, e.name)],
-  );
+  return entries.flatMap((e) => {
+    const p = path.join(rel, e.name);
+    const dir =
+      e.isDirectory() || (e.isSymbolicLink() && statSync(path.join(root, p)).isDirectory());
+    return dir ? walkFiles(root, p) : [p];
+  });
 }
 
 /**

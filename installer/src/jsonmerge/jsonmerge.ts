@@ -45,20 +45,33 @@ export function sign(c: Change): "+" | "~" | "-" {
   }
 }
 
-/** A one-line description, e.g. `~ model: "opus" (repo) -> "sonnet" (local)`. */
-export function summary(c: Change): string {
+/**
+ * Whether c's values may be secret: anything under an `env` key, or a key
+ * whose name suggests a credential. Claude Code settings keep API keys and
+ * tokens in `env`, and apiKeyHelper names a command that prints one.
+ */
+export function isSecret(c: Change): boolean {
+  return c.path.some((k) => k === "env" || /key|token|secret|passw|credential|auth/i.test(k));
+}
+
+/**
+ * A one-line description, e.g. `~ model: "opus" (repo) -> "sonnet" (local)`.
+ * With opts.hide, values are shown as <hidden>, for output that ends up in logs.
+ */
+export function summary(c: Change, opts: { hide?: boolean } = {}): string {
   const p = pathString(c);
+  const show = (v: Value) => (opts.hide ? "<hidden>" : compact(v));
   switch (c.kind) {
     case "added":
-      return `+ ${p} = ${compact(c.local)}   (only in local)`;
+      return `+ ${p} = ${show(c.local)}   (only in local)`;
     case "changed":
-      return `~ ${p}: ${compact(c.repo)} (repo) -> ${compact(c.local)} (local)`;
+      return `~ ${p}: ${show(c.repo)} (repo) -> ${show(c.local)} (local)`;
     case "removed":
-      return `- ${p}   (deleted locally; repo has ${compact(c.repo)})`;
+      return `- ${p}   (deleted locally; repo has ${show(c.repo)})`;
     case "list-added":
-      return `+ ${p} += ${compact(c.local)}   (only in local)`;
+      return `+ ${p} += ${show(c.local)}   (only in local)`;
     case "list-removed":
-      return `- ${p} -= ${compact(c.repo)}   (deleted locally)`;
+      return `- ${p} -= ${show(c.repo)}   (deleted locally)`;
   }
 }
 

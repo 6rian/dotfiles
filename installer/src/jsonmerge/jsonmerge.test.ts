@@ -1,11 +1,20 @@
 import { describe, expect, test } from "vitest";
 import { compact, equal, parse } from "../jsonv/jsonv.js";
-import { apply, diff, pathString, same, sign, summary, type Change } from "./jsonmerge.js";
+import {
+  apply,
+  diff,
+  isSecret,
+  pathString,
+  same,
+  sign,
+  summary,
+  type Change,
+} from "./jsonmerge.js";
 
 const repoJSON = `{"model":"opus","theme":"x","permissions":{"allow":["a"],"deny":["d1","d2"]},"hooks":{"Stop":[{"x":1}]},"gone":1}`;
 const localJSON = `{"theme":"x","model":"sonnet","enabledPlugins":{"p1@m":true,"p2@m":true},"permissions":{"deny":["d2","d1"],"allow":["a","work"]},"hooks":{"Stop":[{"x":2}]},"newlist":["q"],"emptyobj":{}}`;
 
-const summaries = (cs: Change[]) => cs.map(summary);
+const summaries = (cs: Change[]) => cs.map((c) => summary(c));
 
 describe("diff", () => {
   test("lists each real change, repo order first", () => {
@@ -135,4 +144,26 @@ test("lists of objects compare as one value, in order", () => {
 test("same", () => {
   expect(same(parse(`{"a":[1,2]}`), parse(`{"a":[2,1]}`))).toBe(true);
   expect(same(parse(`{"a":1}`), parse(`{"a":2}`))).toBe(false);
+});
+
+test.each<[string[], boolean]>([
+  [["env", "ANTHROPIC_API_KEY"], true],
+  [["env"], true],
+  [["apiKeyHelper"], true],
+  [["mcpServers", "x", "headers", "Authorization"], true],
+  [["github_token"], true],
+  [["model"], false],
+  [["enabledPlugins", "wpx@fandom-plugins"], false],
+])("isSecret(%j) is %s", (p, want) => {
+  expect(isSecret({ kind: "added", path: p, local: null } as Change)).toBe(want);
+});
+
+test("summary with hide shows no values", () => {
+  const c = diff(parse(`{"a":"x","b":[1]}`), parse(`{"a":"y","b":[2],"c":3}`));
+  expect(c.map((x) => summary(x, { hide: true }))).toEqual([
+    "~ a: <hidden> (repo) -> <hidden> (local)",
+    "+ b += <hidden>   (only in local)",
+    "- b -= <hidden>   (deleted locally)",
+    "+ c = <hidden>   (only in local)",
+  ]);
 });

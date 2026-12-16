@@ -11,3 +11,4 @@ installer/dist/
 installer/node_modules/
 installer/coverage/
 installer/bin/
+installer/.build-lock/

@@ -75,6 +75,37 @@ needs_build() {
     -newer "$ENTRY" -print -quit)" ]
 }
 
+# A manual run and the NixOS login service can start together. Only one
+# builds; the other waits, then finds the build up to date. mkdir is the
+# lock because it's atomic and needs no flock (macOS has none).
+LOCK="$APP_DIR/.build-lock"
+lock_build() {
+  local waited=0 pid
+  until mkdir "$LOCK" 2>/dev/null; do
+    pid="$(cat "$LOCK/pid" 2>/dev/null || true)"
+    if [ -n "$pid" ] && ! kill -0 "$pid" 2>/dev/null; then
+      # Its owner is gone (killed mid-build): the lock is stale.
+      rm -f "$LOCK/pid"
+      rmdir "$LOCK" 2>/dev/null || true
+      continue
+    fi
+    if [ "$waited" -ge 600 ]; then
+      echo "[error] another build has held $LOCK for 10 minutes -- if none is running, delete it and re-run" >&2
+      exit 1
+    fi
+    [ "$waited" -gt 0 ] || echo "waiting for another build of the installer ..." >&2
+    sleep 1
+    waited=$((waited + 1))
+  done
+  echo $$ >"$LOCK/pid"
+  trap unlock_build EXIT
+}
+unlock_build() {
+  rm -f "$LOCK/pid"
+  rmdir "$LOCK" 2>/dev/null || true
+  trap - EXIT
+}
+
 if ! find_node; then
   echo "[error] the installer needs Node $NODE_MIN+ or mise (https://mise.jdx.dev) -- install one, then re-run" >&2
   exit 1
@@ -85,17 +116,21 @@ if needs_deps || needs_build; then
     echo "[error] building the installer needs pnpm, corepack or mise -- install one, then re-run" >&2
     exit 1
   fi
-  echo "building the installer (installer/) ..." >&2
-  # confirm-modules-purge=false: replace a node_modules made by another
-  # package manager without asking (there's no terminal to ask on).
-  if ! (cd "$APP_DIR" &&
-    { ! needs_deps || "${PNPM[@]}" install --frozen-lockfile --reporter=append-only \
-      --config.confirm-modules-purge=false; } &&
-    "${PNPM[@]}" run --silent build) >&2; then
-    echo "[error] building the installer failed -- see the errors above" >&2
-    exit 1
+  lock_build
+  if needs_deps || needs_build; then # a run we waited for may have built it
+    echo "building the installer (installer/) ..." >&2
+    # confirm-modules-purge=false: replace a node_modules made by another
+    # package manager without asking (there's no terminal to ask on).
+    if ! (cd "$APP_DIR" &&
+      { ! needs_deps || "${PNPM[@]}" install --frozen-lockfile --reporter=append-only \
+        --config.confirm-modules-purge=false; } &&
+      "${PNPM[@]}" run --silent build) >&2; then
+      echo "[error] building the installer failed -- see the errors above" >&2
+      exit 1
+    fi
+    touch "$ENTRY" # so needs_build compares against the end of this build
   fi
-  touch "$ENTRY" # so needs_build compares against the end of this build
+  unlock_build # before exec: an EXIT trap doesn't survive it
 fi
 
 exec "${NODE[@]}" "$ENTRY" --repo "$REPO_DIR" "$@"

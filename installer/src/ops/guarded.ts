@@ -1,5 +1,5 @@
 import { readFileSync, statSync } from "node:fs";
-import { apply, diff, same, summary } from "../jsonmerge/jsonmerge.js";
+import { apply, diff, isSecret, same, summary } from "../jsonmerge/jsonmerge.js";
 import { marshal, parse, type Value } from "../jsonv/jsonv.js";
 import { failed, message, ok, type Result } from "../result/result.js";
 import { copy, replaceFile } from "./copy.js";
@@ -48,7 +48,10 @@ export async function copyGuarded(env: Env, src: string, dest: string): Promise<
 
   const changes = diff(repo, live);
   if (changes.length === 0) return [ok(dest, "differs only in key order or formatting")];
-  const lines = changes.map(summary);
+  // These lines reach Ansible's output and the journal, so secret values
+  // are hidden. The prompts (TUI and plain) show them: they're on the
+  // terminal of the person deciding.
+  const lines = changes.map((c) => summary(c, { hide: isSecret(c) }));
 
   if (env.dryRun) {
     const detail = `would ask which of ${changes.length} local changes to keep`;
@@ -65,6 +68,11 @@ export async function copyGuarded(env: Env, src: string, dest: string): Promise<
   }
 
   const kept = await env.decide(dest, changes); // throws AbortedError on Ctrl-C
+  // The prompt may have been open a while: if Claude Code rewrote the file
+  // meanwhile, writing the merge would silently drop that rewrite.
+  if (readFileSync(d, "utf8") !== liveText) {
+    return [failed(dest, "changed while you were choosing -- re-run to compare again")];
+  }
   const merged = apply(repo, kept);
   // Everything was kept, so the live file already says what would be
   // written: leave it, and its formatting, alone.
