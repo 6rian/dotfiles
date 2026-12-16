@@ -157,7 +157,7 @@ replace the repo's `karabiner.json` with a symlink to itself. Such an entry
 fails, and its output gives the exact fix (`rm ~/.config/karabiner`, then
 re-run) on its own line, so the TUI doesn't cut it off. The owner chose
 stopping over repairing it automatically: that would need a `dir` entry for
-each such parent, and these links exist only on a few older hosts. A
+each such parent. A
 directory that an earlier `dir` entry heals in the same run doesn't count.
 
 ### `--work` and `"skip"` on entries
