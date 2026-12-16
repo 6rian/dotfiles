@@ -3,7 +3,7 @@
 // Reporter about progress. It has no UI code; the TUI and the plain
 // renderer are both Reporters.
 
-import type { Manifest } from "../manifest/manifest.js";
+import type { Entry, HostKind, Manifest } from "../manifest/manifest.js";
 import * as ops from "../ops/ops.js";
 import { Tally, type Result } from "../result/result.js";
 import type { Runner } from "../runner/runner.js";
@@ -22,6 +22,8 @@ export interface Config {
   mac?: boolean;
   /** --upgrade: with mac, also upgrade outdated entries. */
   upgrade?: boolean;
+  /** --work: a work machine; entries with skip: ["work"] are skipped. */
+  work?: boolean;
   manifest: Manifest;
   runner: Runner;
   decide?: ops.Decider;
@@ -62,6 +64,9 @@ export class AbortedError extends Error {
   }
 }
 
+/** How a skipped entry explains itself. */
+const hostLabel: Record<HostKind, string> = { work: "work machine" };
+
 /** Lists the sections a run of cfg will go through, in order. */
 export function plan(cfg: Config): Section[] {
   const stepEnv: steps.Env = {
@@ -86,9 +91,19 @@ export function plan(cfg: Config): Section[] {
     overwrite: cfg.overwrite,
     decide: cfg.decide,
   };
+  const host: HostKind[] = cfg.work ? ["work"] : [];
+  const entry = (e: Entry): Item => {
+    const skipOn = e.skip?.find((k) => host.includes(k));
+    const run = skipOn
+      ? async (): Promise<Result[]> => [
+          { name: e.dest, status: "skipped", detail: hostLabel[skipOn] },
+        ]
+      : () => ops.apply(opsEnv, e);
+    return { label: e.dest, run };
+  };
   const groups = cfg.manifest.groups.map((g): Section => ({
     name: g.name,
-    items: g.entries.map((e) => ({ label: e.dest, run: () => ops.apply(opsEnv, e) })),
+    items: g.entries.map(entry),
   }));
 
   return [

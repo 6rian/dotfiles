@@ -28,6 +28,7 @@ const testManifest = JSON.stringify({
         { kind: "dir", dest: ".claude" },
         { kind: "copy-guarded", src: "claude/settings.json", dest: ".claude/settings.json" },
         { kind: "copy", src: "claude/themes", dest: ".claude/themes" },
+        { kind: "copy", src: "claude/skills/s", dest: ".claude/skills/s", skip: ["work"] },
       ],
     },
     {
@@ -50,6 +51,7 @@ function setup(): Config & { runner: FakeRunner } {
     ".zshrc": "# zsh",
     "claude/settings.json": `{"model":"opus"}`,
     "claude/themes/t.json": "{}",
+    "claude/skills/s/SKILL.md": "# s",
     "local.example": "x",
   };
   for (const [p, content] of Object.entries(files)) write(path.join(repo, p), content);
@@ -85,17 +87,36 @@ test("a fresh install, then a second run that changes nothing", async () => {
     "changed .claude",
     "changed .claude/settings.json",
     "changed .claude/themes/t.json",
+    "changed .claude/skills/s/SKILL.md",
     "changed working",
     "changed working/repos",
     "seeded working/local",
     "changed theme variant",
     "skip nvim plugins",
   ]);
-  expect(sum.tally).toMatchObject({ changed: 8, unchanged: 0, skipped: 2 });
+  expect(sum.tally).toMatchObject({ changed: 9, unchanged: 0, skipped: 2 });
 
   const again = await run(plan(cfg), recorder(), signal());
   expect(again.error).toBeNull();
-  expect(again.tally).toMatchObject({ changed: 0, unchanged: 8 });
+  expect(again.tally).toMatchObject({ changed: 0, unchanged: 9 });
+});
+
+test("--work skips the entries marked for it", async () => {
+  const cfg = { ...setup(), work: true };
+  const results: Result[] = [];
+  const sum = await run(
+    plan(cfg),
+    { start() {}, finish: (_s, _i, rs) => results.push(...rs) },
+    signal(),
+  );
+  expect(sum.error).toBeNull();
+  expect(results.find((r) => r.name === ".claude/skills/s")).toEqual({
+    name: ".claude/skills/s",
+    status: "skipped",
+    detail: "work machine",
+  });
+  expect(existsSync(path.join(cfg.home, ".claude/skills")), "the skill was copied").toBe(false);
+  expect(existsSync(path.join(cfg.home, ".claude/themes/t.json"))).toBe(true);
 });
 
 test("stops at the first failure", async () => {
@@ -277,7 +298,7 @@ describe("run, with hand-made sections", () => {
 test("plan passes the options on to ops and steps", async () => {
   const cfg = { ...setup(), dryRun: true };
   const sum = await run(plan(cfg), recorder(), signal());
-  expect(sum.tally.changed).toBe(8);
+  expect(sum.tally.changed).toBe(9);
   expect(existsSync(path.join(cfg.home, ".zshrc")), "a dry run wrote files").toBe(false);
   expect(
     cfg.runner.calls.some((c) => c.includes("switch.sh")),

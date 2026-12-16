@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, test } from "vitest";
-import { count, kinds, load, parse } from "./manifest.js";
+import { count, hostKinds, kinds, load, parse } from "./manifest.js";
 
 const installerDir = path.resolve(import.meta.dirname, "../..");
 
@@ -60,6 +60,22 @@ describe("manifest", () => {
     expect(() => parse(JSON.stringify(doc))).toThrow(want);
   });
 
+  test("skip lists host kinds", () => {
+    const entry = { kind: "link", src: "a", dest: "a", skip: ["work"] };
+    const m = parse(JSON.stringify({ groups: [{ name: "G", entries: [entry] }] }));
+    expect(m.groups[0]!.entries[0]).toEqual(entry);
+  });
+
+  test.each([
+    ["not a list", "work", /G" entry 1 \(a\): skip must be a list/],
+    ["an unknown host kind", ["home"], /unknown host kind "home" \(known: work\)/],
+  ])("rejects a skip that is %s", (_name, skip, want) => {
+    const entry = { kind: "link", src: "a", dest: "a", skip };
+    expect(() => parse(JSON.stringify({ groups: [{ name: "G", entries: [entry] }] }))).toThrow(
+      want,
+    );
+  });
+
   test("a group may have no entries yet", () => {
     expect(count(parse(JSON.stringify({ groups: [{ name: "G" }] })))).toBe(0);
   });
@@ -87,5 +103,9 @@ describe("manifest", () => {
     );
     const consts = schema.$defs.entry.properties.kind.oneOf.map((k: { const: string }) => k.const);
     expect(consts).toEqual(kinds);
+    const hosts = schema.$defs.entry.properties.skip.items.oneOf.map(
+      (k: { const: string }) => k.const,
+    );
+    expect(hosts).toEqual(hostKinds);
   });
 });

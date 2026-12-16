@@ -26,6 +26,7 @@ export interface Info {
   overwrite?: boolean;
   mac?: boolean;
   upgrade?: boolean;
+  work?: boolean;
 }
 
 interface ItemState {
@@ -234,12 +235,13 @@ export function Header({ info, width }: { info: Info; width: number }) {
         {sep}
         <Text color={c.dim}>{info.repo}</Text>
       </Text>
-      {(info.dryRun || info.overwrite || info.mac || info.upgrade) && (
+      {(info.dryRun || info.overwrite || info.mac || info.upgrade || info.work) && (
         <Box gap={1} marginLeft={1}>
           {info.dryRun && <Badge text="DRY RUN" bg={c.yellow} />}
           {info.overwrite && <Badge text="OVERWRITE" bg={c.orange} />}
           {info.mac && <Badge text="+BREW" bg={c.blue} />}
           {info.upgrade && <Badge text="+UPGRADE" bg={c.blue} />}
+          {info.work && <Badge text="WORK" bg={c.cyan} />}
         </Box>
       )}
     </Box>

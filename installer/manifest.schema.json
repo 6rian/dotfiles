@@ -64,6 +64,14 @@
         "dest": {
           "$ref": "#/$defs/path",
           "description": "Relative to $HOME. Each dest appears once."
+        },
+        "skip": {
+          "type": "array",
+          "uniqueItems": true,
+          "description": "Kinds of host this entry is skipped on.",
+          "items": {
+            "oneOf": [{ "const": "work", "description": "A work machine: install.sh --work." }]
+          }
         }
       },
       "if": { "properties": { "kind": { "enum": ["dir", "repos-compat"] } } },

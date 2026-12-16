@@ -29,6 +29,8 @@ Options:
       --mac         also install what the Brewfile lists that's missing
                     (never upgrades or uninstalls anything)
       --upgrade     with --mac, also upgrade outdated Brewfile entries
+      --work        this is a work machine: skip the manifest entries
+                    marked "skip": ["work"]
       --plain       print plain lines instead of the TUI (automatic
                     without a terminal)
   -h, --help        show this help
@@ -61,6 +63,7 @@ export async function main(io: IO): Promise<number> {
         overwrite: { type: "boolean", short: "o" },
         mac: { type: "boolean" },
         upgrade: { type: "boolean" },
+        work: { type: "boolean" },
         plain: { type: "boolean" },
         repo: { type: "string" }, // set by install.sh; not in --help
         help: { type: "boolean", short: "h" },
@@ -101,6 +104,7 @@ export async function main(io: IO): Promise<number> {
   cfg.overwrite = opts.overwrite;
   cfg.mac = opts.mac;
   cfg.upgrade = opts.upgrade;
+  cfg.work = opts.work;
 
   const stdinTTY = io.stdin.isTTY === true;
   const usePlain = opts.plain || !stdinTTY || !io.stdout.isTTY;
@@ -109,7 +113,7 @@ export async function main(io: IO): Promise<number> {
   if (usePlain) {
     cfg.runner = io.runner ?? new ExecRunner();
     if (stdinTTY) cfg.decide = plain.decider(io.stdin, io.stdout, io.signal);
-    plain.header(io.stdout, cfg.dryRun, cfg.overwrite);
+    plain.header(io.stdout, cfg);
     sum = await engine.run(engine.plan(cfg), plain.reporter(io.stdout), io.signal);
     plain.footer(io.stdout, sum);
   } else {
@@ -172,5 +176,6 @@ export function headerInfo(cfg: engine.Config, platform: string): Info {
     overwrite: cfg.overwrite,
     mac: cfg.mac,
     upgrade: cfg.upgrade,
+    work: cfg.work,
   };
 }

@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { PassThrough, Readable, Writable } from "node:stream";
 import { describe, expect, test } from "vitest";
@@ -106,6 +106,24 @@ describe("plain output", () => {
       "[dry-run] nothing will be changed",
       "[overwrite] copy-guarded files are replaced without asking",
     ]);
+  });
+
+  test("--work skips the entries marked for work machines", async () => {
+    const { io, repo, home, captured } = setup(["--work"]);
+    const m = structuredClone(manifest);
+    m.groups[0]!.entries.push({
+      kind: "link",
+      src: "skill",
+      dest: ".skill",
+      skip: ["work"],
+    } as never);
+    write(path.join(repo, "installer/manifest.json"), JSON.stringify(m));
+    write(path.join(repo, "skill"), "s");
+    expect(await main(io)).toBe(0);
+    const lines = captured.stdout.split("\n");
+    expect(lines[0]).toBe("[work] entries marked skip: work are skipped");
+    expect(lines).toContain("[skip] .skill (work machine)");
+    expect(existsSync(path.join(home, ".skill"))).toBe(false);
   });
 
   test("--plain uses plain output even in a terminal", async () => {

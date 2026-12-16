@@ -165,11 +165,11 @@ describe("Header", () => {
   test("shows a badge for each mode", () => {
     const v = view(
       <Header
-        info={{ ...info, dryRun: true, overwrite: true, mac: true, upgrade: true }}
+        info={{ ...info, dryRun: true, overwrite: true, mac: true, upgrade: true, work: true }}
         width={100}
       />,
     );
-    expect(v).toContain("DRY RUN   OVERWRITE   +BREW   +UPGRADE");
+    expect(v).toContain("DRY RUN   OVERWRITE   +BREW   +UPGRADE   WORK");
   });
 });
 

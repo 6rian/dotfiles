@@ -91,6 +91,7 @@ lists.
 | `-n`, `--dry-run` | Show what would change, and change nothing. |
 | `--mac` | Also install what the Brewfile lists that's missing (macOS only). Never upgrades or uninstalls anything. |
 | `--upgrade` | With `--mac`, also upgrade Brewfile entries that are outdated. |
+| `--work` | This is a work machine: skip the manifest entries marked `"skip": ["work"]` (today, the `host-sync` skill). It doesn't remove what an earlier run already put there. |
 | `-o`, `--overwrite` | Replace `~/.claude/settings.json` with the repo's version, without asking which local changes to keep. |
 | `--plain` | Print one line per result instead of the TUI. |
 | `-h`, `--help` | List the options. |
@@ -137,6 +138,9 @@ relative to the repo root and `dest` to `$HOME`:
 ```json
 { "kind": "link", "src": "tmux/new.conf", "dest": ".config/tmux/new.conf" }
 ```
+
+To leave an entry out on work machines (`install.sh --work`), add
+`"skip": ["work"]` to it.
 
 [`manifest.schema.json`](installer/manifest.schema.json) describes the
 format, so editors with a JSON language server complete and check entries.

@@ -46,7 +46,12 @@
           "dest": ".claude/statusline-command.sh"
         },
         { "kind": "copy", "src": "claude/themes", "dest": ".claude/themes" },
-        { "kind": "copy", "src": "claude/skills/host-sync", "dest": ".claude/skills/host-sync" }
+        {
+          "kind": "copy",
+          "src": "claude/skills/host-sync",
+          "dest": ".claude/skills/host-sync",
+          "skip": ["work"]
+        }
       ]
     },
     {

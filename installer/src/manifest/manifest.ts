@@ -21,6 +21,12 @@ const needsSrc: Record<Kind, boolean> = {
 /** Every kind, in manifest.schema.json's order. */
 export const kinds = Object.keys(needsSrc) as Kind[];
 
+/** A kind of host an entry can be skipped on. "work" is set by --work. */
+export type HostKind = "work";
+
+/** Every host kind, in manifest.schema.json's order. */
+export const hostKinds: HostKind[] = ["work"];
+
 /** One destination to put in place. */
 export interface Entry {
   kind: Kind;
@@ -28,6 +34,8 @@ export interface Entry {
   src?: string;
   /** Relative to $HOME. */
   dest: string;
+  /** Host kinds this entry is skipped on. */
+  skip?: HostKind[];
 }
 
 /** A named run of entries, shown together. */
@@ -72,7 +80,7 @@ function validate(doc: unknown): Manifest {
 
     const entries = list.map((e, i): Entry => {
       const where = `group "${name}" entry ${i + 1}`;
-      const raw = record(e, where, ["kind", "src", "dest"]);
+      const raw = record(e, where, ["kind", "src", "dest", "skip"]);
       const kind = raw.kind as Kind;
       if (!(kind in needsSrc)) throw new Error(`${where}: unknown kind "${raw.kind}"`);
 
@@ -86,7 +94,9 @@ function validate(doc: unknown): Manifest {
 
       if (seen.has(dest)) throw new Error(`${where}: dest ${dest} is listed twice`);
       seen.add(dest);
-      return src === undefined ? { kind, dest } : { kind, src, dest };
+      const entry: Entry = src === undefined ? { kind, dest } : { kind, src, dest };
+      if (raw.skip !== undefined) entry.skip = checkSkip(raw.skip, `${where} (${dest}): skip`);
+      return entry;
     });
     return { name, entries };
   });
@@ -102,6 +112,17 @@ function record(value: unknown, where: string, allowed: string[]): Record<string
     if (!allowed.includes(key)) throw new Error(`${where}: unknown field "${key}"`);
   }
   return value as Record<string, any>;
+}
+
+/** Checks that skip is a list of known host kinds. */
+function checkSkip(value: unknown, where: string): HostKind[] {
+  if (!Array.isArray(value)) throw new Error(`${where} must be a list`);
+  for (const v of value) {
+    if (!hostKinds.includes(v)) {
+      throw new Error(`${where}: unknown host kind "${v}" (known: ${hostKinds.join(", ")})`);
+    }
+  }
+  return value as HostKind[];
 }
 
 /**

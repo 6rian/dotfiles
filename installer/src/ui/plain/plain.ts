@@ -32,9 +32,13 @@ export function line(w: Writer, r: Result): void {
 }
 
 /** Writes what kind of run this is, if it's not a normal one. */
-export function header(w: Writer, dryRun = false, overwrite = false): void {
-  if (dryRun) w.write("[dry-run] nothing will be changed\n");
-  if (overwrite) w.write("[overwrite] copy-guarded files are replaced without asking\n");
+export function header(
+  w: Writer,
+  mode: { dryRun?: boolean; overwrite?: boolean; work?: boolean } = {},
+): void {
+  if (mode.dryRun) w.write("[dry-run] nothing will be changed\n");
+  if (mode.overwrite) w.write("[overwrite] copy-guarded files are replaced without asking\n");
+  if (mode.work) w.write("[work] entries marked skip: work are skipped\n");
 }
 
 /** Writes the summary line (always last). */

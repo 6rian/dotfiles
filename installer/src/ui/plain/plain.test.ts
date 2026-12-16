@@ -20,7 +20,7 @@ const summary = (tally: Partial<Tally>, error: Error | null = null): Summary => 
 // Run `npx vitest run -u` to rewrite testdata/output.golden.
 test("output matches the golden file", async () => {
   const b = buffer();
-  header(b, true, false);
+  header(b, { dryRun: true });
   reporter(b).finish(0, 0, [
     { name: ".zshrc", status: "ok" },
     {
@@ -64,9 +64,11 @@ test("header says nothing for a normal run, and names each mode", () => {
   const b = buffer();
   header(b);
   expect(b.text).toBe("");
-  header(b, true, true);
+  header(b, { dryRun: true, overwrite: true, work: true });
   expect(b.text).toBe(
-    "[dry-run] nothing will be changed\n[overwrite] copy-guarded files are replaced without asking\n",
+    "[dry-run] nothing will be changed\n" +
+      "[overwrite] copy-guarded files are replaced without asking\n" +
+      "[work] entries marked skip: work are skipped\n",
   );
 });
 
