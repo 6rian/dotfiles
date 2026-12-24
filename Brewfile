@@ -37,6 +37,7 @@ brew "grc"
 brew "htop"
 brew "btop"
 brew "jq"
+brew "pnpm"
 brew "ripgrep"
 brew "sesh"
 brew "starship"
@@ -65,6 +66,7 @@ brew "actionlint"
 brew "awscli"
 brew "iproute2mac"
 brew "nmap"
+brew "hashicorp/tap/terraform", trusted: true
 
 # Editors / docs
 brew "neovim"
