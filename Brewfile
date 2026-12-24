@@ -65,6 +65,7 @@ brew "actionlint"
 brew "awscli"
 brew "iproute2mac"
 brew "nmap"
+brew "hashicorp/tap/terraform", trusted: true
 
 # Editors / docs
 brew "neovim"
